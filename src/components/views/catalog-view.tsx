@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { Link } from '@/lib/router'
 import { api, ApiError, navigate } from '@/lib/api'
+import { useI18n } from '@/lib/i18n'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -31,16 +32,16 @@ import type { Category, Product } from '@/lib/types'
 type ProductsResponse = { products: Product[]; total: number; page: number; pages: number }
 
 const SORT_OPTIONS = [
-  { value: 'popularite', label: 'Popularité' },
-  { value: 'nouveautes', label: 'Nouveautés' },
-  { value: 'prix_asc', label: 'Prix croissant' },
-  { value: 'prix_desc', label: 'Prix décroissant' },
+  { value: 'popularite', labelKey: 'cat.sort.popularite' },
+  { value: 'nouveautes', labelKey: 'cat.sort.nouveautes' },
+  { value: 'prix_asc', labelKey: 'cat.sort.prix_asc' },
+  { value: 'prix_desc', labelKey: 'cat.sort.prix_desc' },
 ]
 
 const AVAIL_OPTIONS = [
-  { value: 'in_stock', label: 'Disponible immédiatement' },
-  { value: 'made_to_order', label: 'Fabriqué sur commande' },
-  { value: 'custom_only', label: 'Entièrement sur mesure' },
+  { value: 'in_stock', labelKey: 'cat.avail.in_stock' },
+  { value: 'made_to_order', labelKey: 'cat.avail.made_to_order' },
+  { value: 'custom_only', labelKey: 'cat.avail.custom_only' },
 ]
 
 export function CatalogView({
@@ -51,6 +52,7 @@ export function CatalogView({
   categorySlug?: string
 }) {
   const params = useMemo(() => new URLSearchParams(query || ''), [query])
+  const { t } = useI18n()
   const q = params.get('q') || ''
   const sort = params.get('sort') || 'popularite'
   const min = params.get('min') || ''
@@ -128,7 +130,7 @@ export function CatalogView({
         if (cancelled) return
         setFailed(true)
         setAppliedKey(requestKey)
-        toast.error(err instanceof ApiError ? err.message : 'Impossible de charger le catalogue.')
+        toast.error(err instanceof ApiError ? err.message : t('cat.error.load'))
       })
     return () => {
       cancelled = true
@@ -171,7 +173,7 @@ export function CatalogView({
         }}
         className="space-y-2"
       >
-        <Label htmlFor={`${prefix}-search`}>Recherche</Label>
+        <Label htmlFor={`${prefix}-search`}>{t('cat.filters.search')}</Label>
         <div className="relative">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -181,23 +183,23 @@ export function CatalogView({
             id={`${prefix}-search`}
             value={qInput}
             onChange={(e) => setQInput(e.target.value)}
-            placeholder="Un prénom, un bijou, une idée…"
+            placeholder={t('cat.filters.placeholder')}
             className="h-11 pl-9"
           />
         </div>
         <Button type="submit" variant="secondary" className="h-11 w-full">
-          Rechercher
+          {t('cat.filters.submit')}
         </Button>
       </form>
 
       <div className="space-y-2">
-        <Label htmlFor={`${prefix}-category`}>Catégorie</Label>
+        <Label htmlFor={`${prefix}-category`}>{t('cat.filters.category')}</Label>
         <Select value={categorySlug || 'all'} onValueChange={handleCategoryChange}>
           <SelectTrigger id={`${prefix}-category`} className="h-11 w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Toutes les catégories</SelectItem>
+            <SelectItem value="all">{t('cat.filters.allCategories')}</SelectItem>
             {categories.map((c) => (
               <SelectItem key={c.id} value={c.slug}>
                 {c.name}
@@ -222,8 +224,8 @@ export function CatalogView({
             inputMode="numeric"
             value={minInput}
             onChange={(e) => setMinInput(e.target.value)}
-            placeholder="Min"
-            aria-label="Prix minimum en FCFA"
+            placeholder={t('cat.filters.min')}
+            aria-label={t('cat.filters.price.aria.min')}
             className="h-11"
           />
           <span className="text-muted-foreground" aria-hidden="true">
@@ -235,18 +237,18 @@ export function CatalogView({
             inputMode="numeric"
             value={maxInput}
             onChange={(e) => setMaxInput(e.target.value)}
-            placeholder="Max"
-            aria-label="Prix maximum en FCFA"
+            placeholder={t('cat.filters.max')}
+            aria-label={t('cat.filters.price.aria.max')}
             className="h-11"
           />
         </div>
         <Button type="submit" variant="secondary" className="h-11 w-full">
-          Appliquer le prix
+          {t('cat.filters.applyPrice')}
         </Button>
       </form>
 
       <div className="space-y-2">
-        <Label htmlFor={`${prefix}-avail`}>Disponibilité</Label>
+        <Label htmlFor={`${prefix}-avail`}>{t('cat.filters.availability')}</Label>
         <Select
           value={avail || 'all'}
           onValueChange={(v) => applyParams({ avail: v === 'all' ? null : v })}
@@ -255,10 +257,10 @@ export function CatalogView({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Toutes</SelectItem>
+            <SelectItem value="all">{t('cat.filters.allAvail')}</SelectItem>
             {AVAIL_OPTIONS.map((o) => (
               <SelectItem key={o.value} value={o.value}>
-                {o.label}
+                {t(o.labelKey)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -272,14 +274,14 @@ export function CatalogView({
           onCheckedChange={(v) => applyParams({ custom: v === true ? '1' : null })}
         />
         <Label htmlFor={`${prefix}-custom`} className="cursor-pointer text-sm font-normal">
-          Personnalisables uniquement
+          {t('cat.filters.customOnly')}
         </Label>
       </div>
 
       {activeFilters > 0 && (
         <Button asChild variant="ghost" className="h-11 w-full text-primary">
           <Link to={categorySlug ? `/categorie/${categorySlug}` : '/catalogue'}>
-            Réinitialiser les filtres
+            {t('cat.filters.reset')}
           </Link>
         </Button>
       )}
@@ -291,17 +293,17 @@ export function CatalogView({
       {/* En-tête */}
       {categorySlug ? (
         <header className="mb-8">
-          <nav aria-label="Fil d'Ariane" className="mb-3 text-sm text-muted-foreground">
+          <nav aria-label={t('cat.breadcrumb')} className="mb-3 text-sm text-muted-foreground">
             <Link to="/catalogue" className="hover:text-primary">
-              Catalogue
+              {t('nav.catalogue')}
             </Link>
             <span className="mx-2" aria-hidden="true">
               /
             </span>
-            <span className="text-foreground">{currentCategory?.name || 'Catégorie'}</span>
+            <span className="text-foreground">{currentCategory?.name || t('cat.category')}</span>
           </nav>
           <h1 className="font-display text-3xl font-bold sm:text-4xl">
-            {currentCategory?.name || 'Catégorie'}
+            {currentCategory?.name || t('cat.category')}
           </h1>
           {currentCategory?.description && (
             <p className="mt-3 max-w-2xl text-sm text-muted-foreground sm:text-base">
@@ -312,9 +314,9 @@ export function CatalogView({
         </header>
       ) : (
         <SectionTitle
-          overline="Catalogue"
-          title="Toutes nos créations"
-          subtitle="Bijoux gravés, tableaux personnalisés et objets uniques : trouvez la création qui vous ressemble."
+          overline={t('cat.overline')}
+          title={t('cat.title')}
+          subtitle={t('cat.subtitle')}
         />
       )}
 
@@ -331,8 +333,15 @@ export function CatalogView({
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground" role="status">
               {loading
-                ? 'Chargement…'
-                : `${total} création${total > 1 ? 's' : ''}${currentCategory ? ` dans « ${currentCategory.name} »` : ''}`}
+                ? t('common.loading')
+                : currentCategory
+                  ? t('cat.count.in', {
+                      count: total,
+                      s: total > 1 ? 's' : '',
+                      p: total > 1 ? 's' : '',
+                      name: currentCategory.name,
+                    })
+                  : t('home.cat.count', { count: total, s: total > 1 ? 's' : '', p: total > 1 ? 's' : '' })}
             </p>
             <div className="flex items-center gap-2">
               <Button
@@ -342,7 +351,7 @@ export function CatalogView({
                 aria-expanded={filtersOpen}
               >
                 <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                Filtres
+                {t('cat.filters.button')}
                 {activeFilters > 0 && (
                   <span className="ml-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
                     {activeFilters}
@@ -354,13 +363,13 @@ export function CatalogView({
                   value={sort}
                   onValueChange={(v) => applyParams({ sort: v === 'popularite' ? null : v })}
                 >
-                  <SelectTrigger aria-label="Trier les produits" className="h-11 w-full">
+                  <SelectTrigger aria-label={t('cat.sort.aria')} className="h-11 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {SORT_OPTIONS.map((o) => (
                       <SelectItem key={o.value} value={o.value}>
-                        {o.label}
+                        {t(o.labelKey)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -393,22 +402,22 @@ export function CatalogView({
                 <AlertTriangle className="h-7 w-7 text-primary" aria-hidden="true" />
               </span>
               <h2 className="font-display text-lg font-semibold">
-                Impossible de charger le catalogue
+                {t('cat.error.title')}
               </h2>
               <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                Vérifiez votre connexion internet puis réessayez.
+                {t('home.error.text')}
               </p>
               <Button onClick={retry} className="mt-5 h-11">
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                Réessayer
+                {t('home.error.retry')}
               </Button>
             </div>
           ) : products.length === 0 ? (
             <EmptyState
               icon={SearchX}
-              title="Aucune création ne correspond à votre recherche"
-              description="Essayez d'élargir vos critères : modifiez la recherche, la fourchette de prix, la disponibilité ou la catégorie."
-              actionLabel="Réinitialiser les filtres"
+              title={t('cat.empty.title')}
+              description={t('cat.empty.text')}
+              actionLabel={t('cat.filters.reset')}
               actionTo={categorySlug ? `/categorie/${categorySlug}` : '/catalogue'}
             />
           ) : (
@@ -421,7 +430,7 @@ export function CatalogView({
               {pages > 1 && (
                 <nav
                   className="mt-10 flex items-center justify-center gap-3 sm:gap-4"
-                  aria-label="Pagination du catalogue"
+                  aria-label={t('cat.pagination.aria')}
                 >
                   <Button
                     variant="outline"
@@ -429,10 +438,10 @@ export function CatalogView({
                     disabled={page <= 1}
                     onClick={() => applyParams({ page: String(page - 1) }, true)}
                   >
-                    Précédent
+                    {t('cat.prev')}
                   </Button>
                   <span className="text-sm text-muted-foreground">
-                    Page {page} sur {pages}
+                    {t('cat.page', { page, pages })}
                   </span>
                   <Button
                     variant="outline"
@@ -440,7 +449,7 @@ export function CatalogView({
                     disabled={page >= pages}
                     onClick={() => applyParams({ page: String(page + 1) }, true)}
                   >
-                    Suivant
+                    {t('cat.next')}
                   </Button>
                 </nav>
               )}

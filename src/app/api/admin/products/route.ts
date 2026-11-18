@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAdmin } from '@/lib/admin-guard'
+import { requireAdminSection } from '@/lib/admin-guard'
 import { mapProduct } from '@/lib/product-mapper'
 
 export const dynamic = 'force-dynamic'
@@ -10,7 +10,7 @@ const slugify = (s: string) =>
     .replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 
 export async function GET() {
-  const denied = await requireAdmin()
+  const denied = await requireAdminSection('products')
   if (denied) return denied
   const products = await db.product.findMany({
     include: { category: { select: { name: true, slug: true } } },
@@ -20,7 +20,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const denied = await requireAdmin()
+  const denied = await requireAdminSection('products')
   if (denied) return denied
   const body = await req.json().catch(() => null)
   if (!body?.name) return NextResponse.json({ error: 'Le nom du produit est requis.' }, { status: 400 })

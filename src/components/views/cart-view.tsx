@@ -6,6 +6,7 @@ import { Link } from '@/lib/router'
 import { useCart } from '@/lib/store'
 import { useHydrated } from '@/lib/use-hydrated'
 import { formatXOF } from '@/lib/format'
+import { useI18n } from '@/lib/i18n'
 import { CustomizationSummary } from '@/components/shop/status-badge'
 import { EmptyState } from '@/components/shop/empty-state'
 import { Button } from '@/components/ui/button'
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react'
 
 export function CartView() {
+  const { t } = useI18n()
   const hydrated = useHydrated()
   const items = useCart((s) => s.items)
   const remove = useCart((s) => s.remove)
@@ -57,9 +59,9 @@ export function CartView() {
       <div className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-6">
         <EmptyState
           icon={ShoppingBag}
-          title="Votre panier est vide"
-          description="Explorez nos créations artisanales, personnalisez la vôtre et revenez ici pour commander."
-          actionLabel="Découvrir nos créations"
+          title={t('cart.empty.title')}
+          description={t('cart.empty.text')}
+          actionLabel={t('home.cta.catalog')}
           actionTo="/catalogue"
         />
       </div>
@@ -71,12 +73,12 @@ export function CartView() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold sm:text-3xl">Votre panier</h1>
+          <h1 className="font-display text-2xl font-bold sm:text-3xl">{t('cart.title')}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {items.length === 1
-              ? '1 création vous attend.'
-              : `${items.length} créations vous attendent.`}{' '}
-            Ajustez les quantités avant de commander.
+              ? t('cart.count.one')
+              : t('cart.count.many', { count: items.length })}{' '}
+            {t('cart.count.hint')}
           </p>
         </div>
         <Button
@@ -85,10 +87,10 @@ export function CartView() {
           className="min-h-11 text-muted-foreground"
           onClick={() => {
             clear()
-            toast.info('Panier vidé.')
+            toast.info(t('cart.cleared'))
           }}
         >
-          Vider le panier
+          {t('cart.clear')}
         </Button>
       </div>
 
@@ -102,12 +104,12 @@ export function CartView() {
                   <Link
                     to={`/produit/${item.slug}`}
                     className="relative block h-20 w-20 shrink-0 overflow-hidden rounded-md border bg-secondary sm:h-24 sm:w-24"
-                    ariaLabel={`Voir la création ${item.name}`}
+                    ariaLabel={t('cart.item.view.aria', { name: item.name })}
                   >
                     {item.image ? (
                       <Image
                         src={item.image}
-                        alt={`Photo de ${item.name}`}
+                        alt={t('cart.item.photo', { name: item.name })}
                         fill
                         sizes="96px"
                         className="object-cover"
@@ -126,7 +128,7 @@ export function CartView() {
                         </Link>
                         {item.color ? (
                           <p className="mt-0.5 text-xs text-muted-foreground">
-                            Couleur : {item.color}
+                            {t('cart.color', { color: item.color })}
                           </p>
                         ) : null}
                       </div>
@@ -136,9 +138,9 @@ export function CartView() {
                         className="h-9 w-9 shrink-0 text-muted-foreground hover:text-destructive"
                         onClick={() => {
                           remove(item.key)
-                          toast.info(`${item.name} a été retiré du panier.`)
+                          toast.info(t('cart.removed', { name: item.name }))
                         }}
-                        aria-label={`Retirer ${item.name} du panier`}
+                        aria-label={t('cart.remove.aria', { name: item.name })}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -161,28 +163,28 @@ export function CartView() {
 
                     {item.note ? (
                       <p className="mt-2 rounded-md border border-dashed bg-secondary/60 p-2 text-xs text-muted-foreground">
-                        Votre note : {item.note}
+                        {t('cart.note', { note: item.note })}
                       </p>
                     ) : null}
 
                     <div className="mt-3 space-y-1 text-sm">
                       <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5">
                         <span className="text-muted-foreground">
-                          Prix de base {formatXOF(item.basePrice)} × {item.quantity}
+                          {t('cart.basePrice')} {formatXOF(item.basePrice)} × {item.quantity}
                         </span>
                         <span>{formatXOF(item.basePrice * item.quantity)}</span>
                       </div>
                       {item.customizationUnitPrice > 0 ? (
                         <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5">
                           <span className="text-muted-foreground">
-                            Personnalisation {formatXOF(item.customizationUnitPrice)} ×{' '}
+                            {t('cart.customization')} {formatXOF(item.customizationUnitPrice)} ×{' '}
                             {item.quantity}
                           </span>
                           <span>{formatXOF(item.customizationUnitPrice * item.quantity)}</span>
                         </div>
                       ) : null}
                       <div className="flex justify-between gap-2 font-semibold">
-                        <span>Sous-total ligne</span>
+                        <span>{t('cart.lineSubtotal')}</span>
                         <span>
                           {formatXOF((item.basePrice + item.customizationUnitPrice) * item.quantity)}
                         </span>
@@ -193,7 +195,7 @@ export function CartView() {
                       <div
                         className="flex items-center gap-1.5"
                         role="group"
-                        aria-label={`Quantité pour ${item.name}`}
+                        aria-label={t('cart.qtyFor', { name: item.name })}
                       >
                         <Button
                           variant="outline"
@@ -201,7 +203,7 @@ export function CartView() {
                           className="h-9 w-9"
                           onClick={() => setQuantity(item.key, item.quantity - 1)}
                           disabled={item.quantity <= 1}
-                          aria-label="Diminuer la quantité"
+                          aria-label={t('prod.qty.decrease')}
                         >
                           <Minus className="h-4 w-4" />
                         </Button>
@@ -216,14 +218,14 @@ export function CartView() {
                             const v = Number(e.target.value)
                             if (Number.isFinite(v) && v > 0) setQuantity(item.key, v)
                           }}
-                          aria-label="Quantité"
+                          aria-label={t('common.quantity')}
                         />
                         <Button
                           variant="outline"
                           size="icon"
                           className="h-9 w-9"
                           onClick={() => setQuantity(item.key, item.quantity + 1)}
-                          aria-label="Augmenter la quantité"
+                          aria-label={t('prod.qty.increase')}
                         >
                           <Plus className="h-4 w-4" />
                         </Button>
@@ -232,14 +234,12 @@ export function CartView() {
                       <Link
                         to={`/produit/${item.slug}`}
                         onClick={() =>
-                          toast.info(
-                            "Ajustez vos options puis réajoutez ; retirez l'ancienne version ici."
-                          )
+                          toast.info(t('cart.editHint'))
                         }
                         className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-primary hover:underline"
                       >
                         <PenTool className="h-4 w-4" />
-                        Modifier les options
+                        {t('cart.editOptions')}
                       </Link>
                     </div>
                   </div>
@@ -253,39 +253,39 @@ export function CartView() {
         <div className="lg:sticky lg:top-24 lg:self-start">
           <Card>
             <CardContent className="p-4 sm:p-5">
-              <h2 className="font-display text-lg font-semibold">Récapitulatif</h2>
+              <h2 className="font-display text-lg font-semibold">{t('cart.summary.title')}</h2>
               <div className="mt-4 space-y-2 text-sm">
                 <div className="flex justify-between gap-2">
-                  <span className="text-muted-foreground">Sous-total articles</span>
+                  <span className="text-muted-foreground">{t('cart.subtotal')}</span>
                   <span>{formatXOF(articlesSubtotal)}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-muted-foreground">Personnalisation</span>
+                  <span className="text-muted-foreground">{t('cart.customization')}</span>
                   <span>{formatXOF(customizationTotal)}</span>
                 </div>
                 <Separator className="my-3" />
                 <div className="flex justify-between gap-2 text-base font-bold">
-                  <span>TOTAL ESTIMÉ</span>
+                  <span>{t('cart.totalEstimate')}</span>
                   <span className="text-primary">{formatXOF(estimatedTotal)}</span>
                 </div>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                Les frais de livraison sont calculés à l&apos;étape suivante selon votre pays.
+                {t('cart.shippingNote')}
               </p>
 
               <Button asChild className="mt-4 h-11 w-full text-base">
                 <Link to="/commande">
-                  Passer la commande
+                  {t('cart.checkout')}
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>
               <Button asChild variant="outline" className="mt-2 h-11 w-full">
-                <Link to="/catalogue">Continuer mes achats</Link>
+                <Link to="/catalogue">{t('cart.continue')}</Link>
               </Button>
 
               <p className="mt-4 flex items-start gap-1.5 text-xs text-muted-foreground">
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                Vos personnalisations sont conservées jusqu&apos;à la commande.
+                {t('cart.keepNote')}
               </p>
             </CardContent>
           </Card>

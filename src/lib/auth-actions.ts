@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getAdmin, getCustomer, ADMIN_COOKIE, CUSTOMER_COOKIE } from '@/lib/session-server'
 import { generateToken, verifyPassword, checkRateLimit, resetRateLimit } from '@/lib/auth'
+import { logAudit } from '@/lib/admin-audit'
 
+/* Sessions : 30 jours, cookie httpOnly. */
 const SESSION_DAYS = 30
 
 function sessionExpiry() {
@@ -119,8 +121,9 @@ export async function loginAdmin(body: { username?: string; password?: string },
   resetRateLimit(key)
   const token = generateToken()
   await db.session.create({
-    data: { id: token, role: 'admin', expiresAt: sessionExpiry() },
+    data: { id: token, role: 'admin', adminUserId: admin.id, expiresAt: sessionExpiry() },
   })
+  await logAudit(admin.username, 'login', 'auth')
   const res = NextResponse.json({ ok: true })
   setSessionCookie(res, ADMIN_COOKIE, token)
   return res

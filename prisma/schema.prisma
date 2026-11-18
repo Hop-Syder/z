@@ -131,19 +131,24 @@ model Address {
 }
 
 model Session {
-  id         String    @id // token
-  role       String    @default("customer") // customer | admin
-  customerId String?
-  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  expiresAt  DateTime
-  createdAt  DateTime  @default(now())
+  id          String     @id // token
+  role        String     @default("customer") // customer | admin
+  customerId  String?
+  customer    Customer?  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  adminUserId String?
+  adminUser   AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  expiresAt   DateTime
+  createdAt   DateTime   @default(now())
 }
 
 model AdminUser {
-  id           String   @id @default(cuid())
-  username     String   @unique
+  id           String    @id @default(cuid())
+  username     String    @unique
   passwordHash String
-  createdAt    DateTime @default(now())
+  name         String    @default("")
+  role         String    @default("super_admin") // super_admin | catalogue | commandes | production | editeur
+  createdAt    DateTime  @default(now())
+  sessions     Session[]
 }
 
 model Order {
@@ -241,4 +246,34 @@ model Setting {
   key       String   @unique
   value     String   @default("")
   updatedAt DateTime @updatedAt
+}
+
+model Media {
+  id        String   @id @default(cuid())
+  url       String   @unique
+  filename  String
+  alt       String   @default("")
+  size      Int      @default(0)
+  type      String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model Page {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  title           String
+  content         String   @default("")
+  metaDescription String   @default("")
+  published       Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actor     String
+  action    String
+  target    String   @default("")
+  detail    String   @default("")
+  createdAt DateTime @default(now())
 }

@@ -33,6 +33,7 @@ import {
 } from '@/lib/pricing'
 import { delayLabel, fontFamilyFor, formatDate, formatXOF } from '@/lib/format'
 import { useCart } from '@/lib/store'
+import { useI18n } from '@/lib/i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -70,6 +71,7 @@ function labelsOf(groups: { id: string; label: string }[]): Record<string, strin
 }
 
 export function ProductView({ slug }: { slug: string }) {
+  const { t, lang } = useI18n()
   const cart = useCart()
 
   /* Données */
@@ -132,13 +134,13 @@ export function ProductView({ slug }: { slug: string }) {
           setNotFound(true)
         } else {
           setFailed(true)
-          toast.error(err instanceof ApiError ? err.message : 'Impossible de charger ce produit.')
+          toast.error(err instanceof ApiError ? err.message : t('prod.error.load'))
         }
       })
     return () => {
       cancelled = true
     }
-  }, [slug, reloadKey])
+  }, [slug, reloadKey, t])
 
   useEffect(() => {
     let cancelled = false
@@ -196,11 +198,11 @@ export function ProductView({ slug }: { slug: string }) {
 
   const handleUpload = async (g: OptionGroup, file: File) => {
     if (!file.type.startsWith('image/')) {
-      toast.error('Veuillez importer un fichier image (JPG, PNG, WebP ou GIF).')
+      toast.error(t('prod.upload.badType'))
       return
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast.error('Fichier trop volumineux (5 Mo maximum).')
+      toast.error(t('prod.upload.tooLarge'))
       return
     }
     setUploading((u) => ({ ...u, [g.id]: true }))
@@ -209,9 +211,9 @@ export function ProductView({ slug }: { slug: string }) {
       fd.append('file', file)
       const res = await api.post<{ url: string }>('/api/upload', fd)
       setAnswer(g.id, res.url)
-      toast.success('Image importée avec succès.')
+      toast.success(t('prod.upload.success'))
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Échec de l'import de l'image. Veuillez réessayer.")
+      toast.error(err instanceof ApiError ? err.message : t('prod.upload.error'))
     } finally {
       setUploading((u) => ({ ...u, [g.id]: false }))
     }
@@ -275,19 +277,19 @@ export function ProductView({ slug }: { slug: string }) {
       quantity,
       ...(color ? { color } : {}),
     })
-    toast.success('Votre création a été ajoutée au panier')
+    toast.success(t('prod.added'))
     window.location.hash = '/panier'
   }
 
   const handleShare = () => {
     if (!navigator.clipboard) {
-      toast.error('Le partage n\'est pas disponible sur ce navigateur.')
+      toast.error(t('prod.share.unavailable'))
       return
     }
     navigator.clipboard
       .writeText(window.location.href)
-      .then(() => toast.success('Lien copié dans le presse-papiers.'))
-      .catch(() => toast.error('Impossible de copier le lien.'))
+      .then(() => toast.success(t('prod.share.copied')))
+      .catch(() => toast.error(t('prod.share.copyError')))
   }
 
   const handleReviewSubmit = async (e: React.FormEvent) => {
@@ -307,7 +309,7 @@ export function ProductView({ slug }: { slug: string }) {
       setReviewRating('5')
       setReviewText('')
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Impossible d'envoyer votre avis.")
+      toast.error(err instanceof ApiError ? err.message : t('prod.review.error'))
     } finally {
       setReviewSending(false)
     }
@@ -341,9 +343,9 @@ export function ProductView({ slug }: { slug: string }) {
         <div className="mx-auto w-full max-w-3xl px-4 py-16">
           <EmptyState
             icon={PackageX}
-            title="Produit introuvable"
-            description="Cette création n'existe plus ou le lien est incorrect. Découvrez nos autres créations dans le catalogue."
-            actionLabel="Retour au catalogue"
+            title={t('prod.notfound.title')}
+            description={t('prod.notfound.text')}
+            actionLabel={t('prod.notfound.action')}
             actionTo="/catalogue"
           />
         </div>
@@ -355,13 +357,13 @@ export function ProductView({ slug }: { slug: string }) {
           <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-accent">
             <AlertTriangle className="h-7 w-7 text-primary" aria-hidden="true" />
           </span>
-          <h1 className="font-display text-lg font-semibold">Impossible de charger ce produit</h1>
+          <h1 className="font-display text-lg font-semibold">{t('prod.error.title')}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Vérifiez votre connexion internet puis réessayez.
+            {t('home.error.text')}
           </p>
           <Button onClick={retry} className="mt-5 h-11">
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            Réessayer
+            {t('home.error.retry')}
           </Button>
         </div>
       )}
@@ -376,7 +378,7 @@ export function ProductView({ slug }: { slug: string }) {
                   {currentImage ? (
                     <Image
                       src={currentImage}
-                      alt={`${product.name} — visuel principal`}
+                      alt={t('prod.image.mainAlt', { name: product.name })}
                       fill
                       priority
                       sizes="(max-width: 1024px) 100vw, 50vw"
@@ -384,19 +386,19 @@ export function ProductView({ slug }: { slug: string }) {
                     />
                   ) : (
                     <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                      Aperçu à venir
+                      {t('card.comingSoon')}
                     </div>
                   )}
                   <div className="absolute left-3 top-3 flex flex-col gap-1">
                     {product.isNew && (
-                      <Badge className="border-0 bg-primary text-primary-foreground">Nouveauté</Badge>
+                      <Badge className="border-0 bg-primary text-primary-foreground">{t('card.badge.new')}</Badge>
                     )}
                     {product.bestSeller && (
-                      <Badge className="border-0 bg-noir text-amber-200">Meilleure vente</Badge>
+                      <Badge className="border-0 bg-noir text-amber-200">{t('card.badge.best')}</Badge>
                     )}
                     {product.customizable && (
                       <Badge className="border border-orange-200 bg-white/95 text-orange-700">
-                        Personnalisable
+                        {t('card.badge.custom')}
                       </Badge>
                     )}
                   </div>
@@ -404,7 +406,7 @@ export function ProductView({ slug }: { slug: string }) {
                     <button
                       type="button"
                       onClick={() => setZoomOpen(true)}
-                      aria-label="Agrandir l'image du produit"
+                      aria-label={t('prod.zoom.aria')}
                       className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 shadow-sm transition hover:bg-white"
                     >
                       <Maximize2 className="h-4 w-4" aria-hidden="true" />
@@ -418,7 +420,7 @@ export function ProductView({ slug }: { slug: string }) {
                         key={`${src}-${i}`}
                         type="button"
                         onClick={() => setImageIndex(i)}
-                        aria-label={`Voir le visuel ${i + 1} de ${product.name}`}
+                        aria-label={t('prod.thumb.aria', { n: i + 1, name: product.name })}
                         aria-current={i === imageIndex ? 'true' : undefined}
                         className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition sm:h-20 sm:w-20 ${
                           i === imageIndex
@@ -428,7 +430,7 @@ export function ProductView({ slug }: { slug: string }) {
                       >
                         <Image
                           src={src}
-                          alt={`${product.name} — visuel ${i + 1}`}
+                          alt={t('prod.image.alt', { name: product.name, n: i + 1 })}
                           fill
                           sizes="(max-width: 640px) 64px, 80px"
                           className="object-cover"
@@ -458,7 +460,10 @@ export function ProductView({ slug }: { slug: string }) {
                       <StarRating rating={product.rating} showValue />
                       {typeof product.reviewCount === 'number' && (
                         <span className="text-sm text-muted-foreground">
-                          ({product.reviewCount} avis)
+                          {t('prod.reviews.count', {
+                            count: product.reviewCount,
+                            p: product.reviewCount > 1 ? 's' : '',
+                          })}
                         </span>
                       )}
                     </div>
@@ -466,7 +471,7 @@ export function ProductView({ slug }: { slug: string }) {
                   <p className="mt-3 text-2xl font-bold text-primary sm:text-3xl">
                     {product.customizable && (
                       <span className="mr-2 align-middle text-sm font-medium text-muted-foreground">
-                        À partir de
+                        {t('prod.price.from')}
                       </span>
                     )}
                     {formatXOF(product.basePrice)}
@@ -490,8 +495,8 @@ export function ProductView({ slug }: { slug: string }) {
                 <div className="flex items-center gap-2 text-sm">
                   <Clock className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                   <span>
-                    Délai de fabrication :{' '}
-                    <strong>{delayLabel(product.fabricationDays, product.fabricationDays)}</strong>
+                    {t('prod.leadtime')}{' '}
+                    <strong>{delayLabel(product.fabricationDays, product.fabricationDays, lang)}</strong>
                   </span>
                 </div>
 
@@ -499,7 +504,10 @@ export function ProductView({ slug }: { slug: string }) {
                 {product.colors.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-sm font-semibold">
-                      Couleur{product.colors.length > 1 ? 's' : ''}
+                      {t('prod.colors', {
+                        s: product.colors.length > 1 ? 's' : '',
+                        p: product.colors.length > 1 ? 's' : '',
+                      })}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {product.colors.map((c) => (
@@ -530,25 +538,25 @@ export function ProductView({ slug }: { slug: string }) {
                 {product.customizable && (
                   <div className="space-y-5 rounded-xl border bg-card p-4 sm:p-5">
                     <h2 className="font-display text-lg font-semibold">
-                      Personnalisez votre création
+                      {t('prod.customize.title')}
                     </h2>
 
                     {/* Aperçu temps réel */}
                     {previewGroup && (
                       <div className="space-y-2">
-                        <p className="text-sm font-semibold">Aperçu en temps réel</p>
+                        <p className="text-sm font-semibold">{t('prod.preview.title')}</p>
                         <div className="relative aspect-[4/3] overflow-hidden rounded-lg border bg-secondary">
                           {images[0] ? (
                             <Image
                               src={images[0]}
-                              alt={`Aperçu de personnalisation : ${product.name}`}
+                              alt={t('prod.preview.alt', { name: product.name })}
                               fill
                               sizes="(max-width: 1024px) 100vw, 50vw"
                               className="object-cover"
                             />
                           ) : (
                             <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                              Aperçu à venir
+                              {t('card.comingSoon')}
                             </div>
                           )}
                           {previewValue && (
@@ -569,9 +577,7 @@ export function ProductView({ slug }: { slug: string }) {
                           )}
                         </div>
                         <p className="rounded-lg bg-secondary px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-                          Aperçu indicatif : la simulation ne garantit pas le rendu physique final.
-                          Pour les créations complexes, l&apos;atelier peut vous envoyer une maquette
-                          à valider avant fabrication.
+                          {t('prod.preview.note')}
                         </p>
                       </div>
                     )}
@@ -580,7 +586,7 @@ export function ProductView({ slug }: { slug: string }) {
                     {product.variants.length > 0 && (
                       <div className="space-y-4">
                         <h3 className="text-sm font-semibold uppercase tracking-[0.15em] text-muted-foreground">
-                          Variantes
+                          {t('prod.variants')}
                         </h3>
                         {product.variants.map((g) => (
                           <div key={g.id} className="space-y-2">
@@ -588,7 +594,7 @@ export function ProductView({ slug }: { slug: string }) {
                               <Label htmlFor={`var-${g.id}`}>{g.label}</Label>
                               {g.required !== false && (
                                 <Badge variant="outline" className={REQUIRED_BADGE_CLASSES}>
-                                  Obligatoire
+                                  {t('prod.required')}
                                 </Badge>
                               )}
                             </div>
@@ -602,7 +608,7 @@ export function ProductView({ slug }: { slug: string }) {
                                   missing[`v_${g.id}`] ? 'border-destructive' : ''
                                 }`}
                               >
-                                <SelectValue placeholder="Choisir…" />
+                                <SelectValue placeholder={t('prod.choose')} />
                               </SelectTrigger>
                               <SelectContent>
                                 {g.choices.map((c) => (
@@ -628,7 +634,7 @@ export function ProductView({ slug }: { slug: string }) {
                     {product.optionsConfig.length > 0 && (
                       <div className="space-y-4">
                         <h3 className="text-sm font-semibold uppercase tracking-[0.15em] text-muted-foreground">
-                          Personnalisation
+                          {t('prod.options.title')}
                         </h3>
                         {product.optionsConfig.map((g) => {
                           const errorBorder = missing[g.id] ? 'border-destructive' : ''
@@ -638,7 +644,7 @@ export function ProductView({ slug }: { slug: string }) {
                                 <Label htmlFor={`opt-${g.id}`}>{g.label}</Label>
                                 {g.required && (
                                   <Badge variant="outline" className={REQUIRED_BADGE_CLASSES}>
-                                    Obligatoire
+                                    {t('prod.required')}
                                   </Badge>
                                 )}
                                 {g.priceDelta ? (
@@ -648,7 +654,7 @@ export function ProductView({ slug }: { slug: string }) {
                                 ) : null}
                                 {g.perCharPrice ? (
                                   <span className="text-xs text-muted-foreground">
-                                    + {formatXOF(g.perCharPrice)} par caractère
+                                    + {formatXOF(g.perCharPrice)} {t('prod.perChar')}
                                   </span>
                                 ) : null}
                               </div>
@@ -683,7 +689,11 @@ export function ProductView({ slug }: { slug: string }) {
                                       )}
                                       {g.maxLength && (
                                         <span className="shrink-0 text-xs text-muted-foreground">
-                                          {(answers[g.id] || '').length}/{g.maxLength} caractères
+                                          {(answers[g.id] || '').length}/{g.maxLength}{' '}
+                                          {t('prod.chars', {
+                                            s: (answers[g.id] || '').length > 1 ? 's' : '',
+                                            p: (answers[g.id] || '').length > 1 ? 's' : '',
+                                          })}
                                         </span>
                                       )}
                                     </div>
@@ -700,7 +710,7 @@ export function ProductView({ slug }: { slug: string }) {
                                     id={`opt-${g.id}`}
                                     className={`h-11 w-full ${errorBorder}`}
                                   >
-                                    <SelectValue placeholder="Choisir…" />
+                                    <SelectValue placeholder={t('prod.choose')} />
                                   </SelectTrigger>
                                   <SelectContent>
                                     {(g.choices || []).map((c) => (
@@ -763,10 +773,10 @@ export function ProductView({ slug }: { slug: string }) {
                                       />
                                     )}
                                     <span>
-                                      {answers[g.id] ? 'Remplacer l\'image' : 'Importer une image'}
+                                      {answers[g.id] ? t('prod.upload.replace') : t('prod.upload.pick')}
                                     </span>
                                     <span className="text-xs text-muted-foreground">
-                                      Glissez-déposez ou cliquez — JPG, PNG, WebP ou GIF, 5 Mo maximum
+                                      {t('prod.upload.hint')}
                                     </span>
                                   </label>
                                   {answers[g.id] && (
@@ -774,14 +784,14 @@ export function ProductView({ slug }: { slug: string }) {
                                       <span className="relative h-16 w-16 overflow-hidden rounded border">
                                         <Image
                                           src={answers[g.id]}
-                                          alt="Photo importée pour la personnalisation"
+                                          alt={t('prod.upload.alt')}
                                           fill
                                           sizes="64px"
                                           className="object-cover"
                                         />
                                       </span>
                                       <p className="text-xs text-muted-foreground">
-                                        Photo enregistrée. Vous pouvez la remplacer si besoin.
+                                        {t('prod.upload.saved')}
                                       </p>
                                     </div>
                                   )}
@@ -802,16 +812,16 @@ export function ProductView({ slug }: { slug: string }) {
                 {/* Prix dynamique */}
                 <div className="rounded-xl border bg-secondary/50 p-4 sm:p-5">
                   <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.15em] text-muted-foreground">
-                    Récapitulatif du prix
+                    {t('prod.summary.title')}
                   </h2>
                   <dl className="space-y-1.5 text-sm">
                     <div className="flex justify-between gap-4">
-                      <dt className="text-muted-foreground">Prix de base</dt>
+                      <dt className="text-muted-foreground">{t('prod.summary.base')}</dt>
                       <dd className="font-medium">{formatXOF(product.basePrice)}</dd>
                     </div>
                     {product.customizable && (
                       <div className="flex justify-between gap-4">
-                        <dt className="text-muted-foreground">Options choisies</dt>
+                        <dt className="text-muted-foreground">{t('prod.summary.options')}</dt>
                         <dd className={customizationUnit > 0 ? 'font-medium text-primary' : 'text-muted-foreground'}>
                           + {formatXOF(customizationUnit)}
                         </dd>
@@ -819,13 +829,13 @@ export function ProductView({ slug }: { slug: string }) {
                     )}
                     {variantUnit > 0 && (
                       <div className="flex justify-between gap-4">
-                        <dt className="text-muted-foreground">Variantes</dt>
+                        <dt className="text-muted-foreground">{t('prod.variants')}</dt>
                         <dd className="font-medium text-primary">+ {formatXOF(variantUnit)}</dd>
                       </div>
                     )}
                     <Separator />
                     <div className="flex items-baseline justify-between gap-4">
-                      <dt className="font-semibold">Total unitaire</dt>
+                      <dt className="font-semibold">{t('prod.summary.unitTotal')}</dt>
                       <dd className="text-xl font-bold text-primary">{formatXOF(totalUnit)}</dd>
                     </div>
                   </dl>
@@ -836,7 +846,7 @@ export function ProductView({ slug }: { slug: string }) {
                         variant="outline"
                         size="icon"
                         className="h-10 w-10"
-                        aria-label="Diminuer la quantité"
+                        aria-label={t('prod.qty.decrease')}
                         disabled={quantity <= 1}
                         onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                       >
@@ -853,7 +863,7 @@ export function ProductView({ slug }: { slug: string }) {
                         variant="outline"
                         size="icon"
                         className="h-10 w-10"
-                        aria-label="Augmenter la quantité"
+                        aria-label={t('prod.qty.increase')}
                         onClick={() => setQuantity((q) => Math.min(99, q + 1))}
                       >
                         <Plus className="h-4 w-4" aria-hidden="true" />
@@ -861,7 +871,11 @@ export function ProductView({ slug }: { slug: string }) {
                     </div>
                     <div className="text-right">
                       <p className="text-xs text-muted-foreground">
-                        Total pour {quantity} unité{quantity > 1 ? 's' : ''}
+                        {t('prod.qty.total', {
+                          count: quantity,
+                          s: quantity > 1 ? 's' : '',
+                          p: quantity > 1 ? 's' : '',
+                        })}
                       </p>
                       <p className="text-lg font-bold">{formatXOF(totalUnit * quantity)}</p>
                     </div>
@@ -871,12 +885,12 @@ export function ProductView({ slug }: { slug: string }) {
                 {/* Actions principales */}
                 {product.availability === 'custom_only' ? (
                   <Button asChild size="lg" className="h-12 w-full text-base">
-                    <Link to="/sur-mesure">Demander un devis</Link>
+                    <Link to="/sur-mesure">{t('prod.quote.cta')}</Link>
                   </Button>
                 ) : (
                   <Button size="lg" className="h-12 w-full text-base" onClick={handleAddToCart}>
                     <ShoppingBag className="h-5 w-5" aria-hidden="true" />
-                    Ajouter au panier — {formatXOF(totalUnit * quantity)}
+                    {t('prod.add')} — {formatXOF(totalUnit * quantity)}
                   </Button>
                 )}
 
@@ -886,23 +900,23 @@ export function ProductView({ slug }: { slug: string }) {
                     <Button asChild variant="outline" className="h-11">
                       <a
                         href={`https://wa.me/${settings.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-                          `Bonjour Alixco Luxe ! Je souhaite des informations sur « ${product.name} ».`
+                          t('prod.wa.message', { name: product.name })
                         )}`}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
                         <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                        Poser une question sur WhatsApp
+                        {t('prod.askWa')}
                       </a>
                     </Button>
                   ) : (
                     <Button asChild variant="outline" className="h-11">
-                      <Link to="/info/contact">Poser une question</Link>
+                      <Link to="/info/contact">{t('prod.ask')}</Link>
                     </Button>
                   )}
                   <Button variant="outline" className="h-11" onClick={handleShare}>
                     <Share2 className="h-4 w-4" aria-hidden="true" />
-                    Partager
+                    {t('prod.share')}
                   </Button>
                 </div>
 
@@ -914,7 +928,7 @@ export function ProductView({ slug }: { slug: string }) {
                         <div className="flex items-start gap-3">
                           <Layers className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                           <div>
-                            <dt className="font-semibold">Matières</dt>
+                            <dt className="font-semibold">{t('prod.materials')}</dt>
                             <dd className="text-muted-foreground">{product.materials}</dd>
                           </div>
                         </div>
@@ -923,7 +937,7 @@ export function ProductView({ slug }: { slug: string }) {
                         <div className="flex items-start gap-3">
                           <Ruler className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                           <div>
-                            <dt className="font-semibold">Dimensions</dt>
+                            <dt className="font-semibold">{t('prod.dimensions')}</dt>
                             <dd className="text-muted-foreground">{product.dimensions}</dd>
                           </div>
                         </div>
@@ -932,7 +946,7 @@ export function ProductView({ slug }: { slug: string }) {
                         <div className="flex items-start gap-3">
                           <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                           <div>
-                            <dt className="font-semibold">Entretien</dt>
+                            <dt className="font-semibold">{t('prod.care')}</dt>
                             <dd className="text-muted-foreground">{product.careInstructions}</dd>
                           </div>
                         </div>
@@ -945,8 +959,7 @@ export function ProductView({ slug }: { slug: string }) {
                 <div className="flex items-start gap-3 rounded-xl border border-dashed bg-secondary/50 p-4 text-sm text-muted-foreground">
                   <Truck className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
                   <p>
-                    Tarifs de livraison calculés à l&apos;étape de commande selon votre pays —
-                    livraison au Bénin et en Afrique.
+                    {t('prod.shippingNote')}
                   </p>
                 </div>
               </div>
@@ -957,16 +970,16 @@ export function ProductView({ slug }: { slug: string }) {
           <Dialog open={zoomOpen} onOpenChange={setZoomOpen}>
             <DialogContent className="max-w-4xl p-2 sm:p-3">
               <DialogHeader className="sr-only">
-                <DialogTitle>{product.name} — Vue agrandie</DialogTitle>
+                <DialogTitle>{t('prod.zoom.title', { name: product.name })}</DialogTitle>
                 <DialogDescription>
-                  Vue agrandie du produit {product.name}.
+                  {t('prod.zoom.desc', { name: product.name })}
                 </DialogDescription>
               </DialogHeader>
               {currentImage && (
                 <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-secondary sm:aspect-[4/3]">
                   <Image
                     src={currentImage}
-                    alt={`${product.name} — vue agrandie`}
+                    alt={t('prod.zoom.alt', { name: product.name })}
                     fill
                     sizes="(max-width: 1024px) 100vw, 900px"
                     className="object-contain"
@@ -977,25 +990,24 @@ export function ProductView({ slug }: { slug: string }) {
           </Dialog>
 
           {/* E. AVIS CLIENTS */}
-          <section className="mx-auto w-full max-w-7xl px-4 py-12" aria-label="Avis clients">
+          <section className="mx-auto w-full max-w-7xl px-4 py-12" aria-label={t('prod.reviews.aria')}>
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <h2 className="font-display text-2xl font-bold sm:text-3xl">Avis clients</h2>
+              <h2 className="font-display text-2xl font-bold sm:text-3xl">{t('prod.reviews.title')}</h2>
               <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
                 <Button variant="outline" className="h-11" onClick={() => setReviewOpen(true)}>
                   <PenLine className="h-4 w-4" aria-hidden="true" />
-                  Laisser un avis
+                  {t('prod.review.cta')}
                 </Button>
                 <DialogContent className="max-w-md">
                   <DialogHeader>
-                    <DialogTitle>Laisser un avis</DialogTitle>
+                    <DialogTitle>{t('prod.review.cta')}</DialogTitle>
                     <DialogDescription>
-                      Partagez votre expérience sur {product.name}. Votre avis sera publié après
-                      validation par l&apos;atelier.
+                      {t('prod.review.desc', { name: product.name })}
                     </DialogDescription>
                   </DialogHeader>
                   <form onSubmit={handleReviewSubmit} className="space-y-4">
                     <div className="space-y-2">
-                      <Label htmlFor="review-name">Votre nom</Label>
+                      <Label htmlFor="review-name">{t('prod.review.name')}</Label>
                       <Input
                         id="review-name"
                         required
@@ -1005,7 +1017,7 @@ export function ProductView({ slug }: { slug: string }) {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="review-rating">Votre note</Label>
+                      <Label htmlFor="review-rating">{t('prod.review.rating')}</Label>
                       <Select value={reviewRating} onValueChange={setReviewRating}>
                         <SelectTrigger id="review-rating" className="h-11 w-full">
                           <SelectValue />
@@ -1013,28 +1025,32 @@ export function ProductView({ slug }: { slug: string }) {
                         <SelectContent>
                           {[5, 4, 3, 2, 1].map((n) => (
                             <SelectItem key={n} value={String(n)}>
-                              {`${n} étoile${n > 1 ? 's' : ''}`}
+                              {t('prod.review.stars', {
+                                n,
+                                s: n > 1 ? 's' : '',
+                                p: n > 1 ? 's' : '',
+                              })}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="review-text">Votre avis</Label>
+                      <Label htmlFor="review-text">{t('prod.review.text')}</Label>
                       <Textarea
                         id="review-text"
                         required
                         rows={4}
                         value={reviewText}
                         onChange={(e) => setReviewText(e.target.value)}
-                        placeholder="Parlez-nous de votre création et de votre expérience…"
+                        placeholder={t('prod.review.placeholder')}
                       />
                     </div>
                     <Button type="submit" className="h-11 w-full" disabled={reviewSending}>
                       {reviewSending && (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                       )}
-                      Envoyer mon avis
+                      {t('prod.review.submit')}
                     </Button>
                   </form>
                 </DialogContent>
@@ -1042,7 +1058,7 @@ export function ProductView({ slug }: { slug: string }) {
             </div>
             {reviews.length === 0 ? (
               <p className="mt-6 text-sm text-muted-foreground">
-                Soyez le premier à donner votre avis.
+                {t('prod.review.empty')}
               </p>
             ) : (
               <div className="mt-6 grid gap-4 md:grid-cols-2">
@@ -1063,7 +1079,7 @@ export function ProductView({ slug }: { slug: string }) {
           {/* F. PRODUITS SIMILAIRES */}
           {related.length > 0 && (
             <section className="mx-auto w-full max-w-7xl px-4 pb-14">
-              <SectionTitle align="left" overline="Pour aller plus loin" title="Vous aimerez aussi" />
+              <SectionTitle align="left" overline={t('prod.related.overline')} title={t('prod.related.title')} />
               <div className="-mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
                 {related.map((p) => (
                   <ProductCard key={p.id} product={p} />

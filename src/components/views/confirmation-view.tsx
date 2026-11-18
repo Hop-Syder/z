@@ -8,6 +8,7 @@ import { Link } from '@/lib/router'
 import { useHydrated } from '@/lib/use-hydrated'
 import { formatXOF, delayLabel, formatDate } from '@/lib/format'
 import { DELIVERY_MODES, PAYMENT_STATUS, PAYMENT_METHODS } from '@/lib/constants'
+import { useI18n } from '@/lib/i18n'
 import { CustomizationSummary } from '@/components/shop/status-badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -33,6 +34,7 @@ import {
 import type { OrderDTO, SettingsDTO } from '@/lib/types'
 
 export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
+  const { t, lang } = useI18n()
   const hydrated = useHydrated()
   const [order, setOrder] = useState<OrderDTO | null>(null)
   const [loading, setLoading] = useState(true)
@@ -43,7 +45,7 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
 
   const fetchOrder = useCallback(async (number: string, contact: string): Promise<boolean> => {
     if (!number || !contact) {
-      setInlineError('Veuillez saisir le téléphone ou l\'e-mail utilisé pour la commande.')
+      setInlineError(t('conf.contactRequired'))
       return false
     }
     setChecking(true)
@@ -56,7 +58,7 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
       setLoading(false)
       return true
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : 'Impossible de récupérer la commande.'
+      const msg = err instanceof ApiError ? err.message : t('conf.fetchError')
       setInlineError(msg)
       toast.error(msg)
       setLoading(false)
@@ -64,7 +66,7 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
     } finally {
       setChecking(false)
     }
-  }, [])
+  }, [t])
 
   /* Au montage : réglages boutique + récupération du contact de la dernière commande. */
   useEffect(() => {
@@ -103,10 +105,10 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
     if (navigator.clipboard?.writeText) {
       navigator.clipboard
         .writeText(order.number)
-        .then(() => toast.success('Numéro de commande copié !'))
-        .catch(() => toast.error('Copie impossible sur ce navigateur.'))
+        .then(() => toast.success(t('conf.copied')))
+        .catch(() => toast.error(t('conf.copyError')))
     } else {
-      toast.error('Copie impossible sur ce navigateur.')
+      toast.error(t('conf.copyError'))
     }
   }
 
@@ -133,10 +135,9 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
             <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-accent">
               <Eye className="h-6 w-6 text-primary" />
             </span>
-            <h1 className="font-display text-xl font-semibold">Afficher votre commande</h1>
+            <h1 className="font-display text-xl font-semibold">{t('conf.view.title')}</h1>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Pour consulter la commande <strong>{orderNumber}</strong>, saisissez le téléphone ou
-              l&apos;e-mail utilisé lors de votre achat.
+              {t('conf.view.a')} <strong>{orderNumber}</strong>, {t('conf.view.b')}
             </p>
             <form
               className="mt-5 space-y-3 text-left"
@@ -146,13 +147,13 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
               }}
             >
               <div>
-                <Label htmlFor="conf-contact">Téléphone ou e-mail de la commande</Label>
+                <Label htmlFor="conf-contact">{t('conf.contact.label')}</Label>
                 <Input
                   id="conf-contact"
                   className="mt-1.5 h-11"
                   value={contactInput}
                   onChange={(e) => setContactInput(e.target.value)}
-                  placeholder="Ex. +229 97 00 00 00 ou vous@email.com"
+                  placeholder={t('conf.contact.placeholder')}
                   autoComplete="email"
                 />
               </div>
@@ -167,7 +168,7 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
                 ) : (
                   <Eye className="mr-2 h-4 w-4" />
                 )}
-                Afficher ma commande
+                {t('conf.view.submit')}
               </Button>
             </form>
           </CardContent>
@@ -190,18 +191,17 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
           <CheckCircle2 className="h-8 w-8 text-emerald-700" />
         </span>
         <h1 className="mt-4 font-display text-2xl font-bold sm:text-3xl">
-          Merci ! Votre commande est enregistrée.
+          {t('conf.thanks.title')}
         </h1>
         <p className="mt-2 max-w-md text-sm text-muted-foreground">
-          L&apos;atelier Alixco Luxe prend soin de votre création dès maintenant. Conservez précieusement
-          votre numéro de commande.
+          {t('conf.thanks.text')}
         </p>
       </div>
 
       {/* Numéro de commande */}
       <div className="mt-6 rounded-lg border-2 border-dashed border-primary/60 bg-accent/40 p-5 text-center">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Numéro de commande
+          {t('conf.number')}
         </p>
         <div className="mt-2 flex items-center justify-center gap-3">
           <p className="font-display text-2xl font-bold tracking-wide text-primary sm:text-3xl">
@@ -212,7 +212,7 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
             size="icon"
             className="h-9 w-9 shrink-0"
             onClick={copyNumber}
-            aria-label="Copier le numéro de commande"
+            aria-label={t('conf.copy.aria')}
           >
             <Copy className="h-4 w-4" />
           </Button>
@@ -222,7 +222,7 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
             {paymentMeta?.label || PAYMENT_STATUS.en_attente.label}
           </Badge>
           <Badge variant="outline" className="bg-background">
-            Commandée le {formatDate(order.createdAt)}
+            {t('conf.orderedOn', { date: formatDate(order.createdAt) })}
           </Badge>
         </div>
       </div>
@@ -233,7 +233,7 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
           <CardContent className="p-5">
             <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
               <Package className="h-5 w-5 text-primary" />
-              Vos articles
+              {t('track.items.title')}
             </h2>
             <div className="mt-4 space-y-4">
               {order.items.map((item) => (
@@ -242,7 +242,7 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
                     {item.image ? (
                       <Image
                         src={item.image}
-                        alt={`Photo de ${item.name}`}
+                        alt={t('cart.item.photo', { name: item.name })}
                         fill
                         sizes="64px"
                         className="object-cover"
@@ -254,7 +254,7 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
                       <p className="font-semibold">{item.name}</p>
                       <p className="font-bold text-primary">{formatXOF(item.lineTotal)}</p>
                     </div>
-                    <p className="text-xs text-muted-foreground">Quantité : {item.quantity}</p>
+                    <p className="text-xs text-muted-foreground">{t('track.qty')} {item.quantity}</p>
                     <div className="mt-2">
                       <CustomizationSummary
                         compact
@@ -276,30 +276,34 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
           <CardContent className="p-5">
             <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
               <MapPin className="h-5 w-5 text-primary" />
-              Livraison
+              {t('co.shipping')}
             </h2>
             <dl className="mt-4 space-y-1.5 text-sm">
               <div className="flex justify-between gap-2">
-                <dt className="text-muted-foreground">Mode</dt>
+                <dt className="text-muted-foreground">{t('conf.mode')}</dt>
                 <dd className="font-medium">
                   {DELIVERY_MODES[order.deliveryMode] || order.deliveryMode}
                 </dd>
               </div>
               {order.shippingLabel ? (
                 <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">Transporteur</dt>
+                  <dt className="text-muted-foreground">{t('conf.carrier')}</dt>
                   <dd className="font-medium">{order.shippingLabel}</dd>
                 </div>
               ) : null}
               <div className="flex justify-between gap-2">
-                <dt className="text-muted-foreground">Fabrication</dt>
+                <dt className="text-muted-foreground">{t('track.fabrication')}</dt>
                 <dd>
-                  {order.fabricationDays} jour{order.fabricationDays > 1 ? 's' : ''} (estimé)
+                  {t('conf.fabDays', {
+                    n: order.fabricationDays,
+                    s: order.fabricationDays > 1 ? 's' : '',
+                    p: order.fabricationDays > 1 ? 's' : '',
+                  })}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt className="text-muted-foreground">Transport</dt>
-                <dd>{delayLabel(order.shippingDaysMin, order.shippingDaysMax)}</dd>
+                <dt className="text-muted-foreground">{t('track.transport')}</dt>
+                <dd>{delayLabel(order.shippingDaysMin, order.shippingDaysMax, lang)}</dd>
               </div>
               <Separator className="my-3" />
             </dl>
@@ -316,7 +320,7 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
               </p>
               {order.deliveryInstructions ? (
                 <p className="mt-1.5 text-xs italic text-muted-foreground">
-                  Instructions : {order.deliveryInstructions}
+                  {t('acc.addr.instructionsLine', { text: order.deliveryInstructions })}
                 </p>
               ) : null}
             </div>
@@ -328,32 +332,32 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
           <CardContent className="p-5">
             <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
               <Banknote className="h-5 w-5 text-primary" />
-              Détail des montants
+              {t('conf.amounts.title')}
             </h2>
             <div className="mt-4 space-y-1.5 text-sm">
               <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Sous-total articles</span>
+                <span className="text-muted-foreground">{t('cart.subtotal')}</span>
                 <span>{formatXOF(articlesSubtotal)}</span>
               </div>
               {order.customizationTotal > 0 ? (
                 <div className="flex justify-between gap-2">
-                  <span className="text-muted-foreground">Personnalisation</span>
+                  <span className="text-muted-foreground">{t('cart.customization')}</span>
                   <span>{formatXOF(order.customizationTotal)}</span>
                 </div>
               ) : null}
               {order.discount > 0 ? (
                 <div className="flex justify-between gap-2 font-medium text-emerald-700">
-                  <span>Remise {order.promoCode ? `(${order.promoCode})` : ''}</span>
+                  <span>{t('track.discount')} {order.promoCode ? `(${order.promoCode})` : ''}</span>
                   <span>-{formatXOF(order.discount)}</span>
                 </div>
               ) : null}
               <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Livraison</span>
-                <span>{order.shippingPrice === 0 ? 'Offerte' : formatXOF(order.shippingPrice)}</span>
+                <span className="text-muted-foreground">{t('co.shipping')}</span>
+                <span>{order.shippingPrice === 0 ? t('co.ship.included') : formatXOF(order.shippingPrice)}</span>
               </div>
               <Separator className="my-2" />
               <div className="flex justify-between gap-2 text-base font-bold">
-                <span>TOTAL</span>
+                <span>{t('co.total')}</span>
                 <span className="text-primary">{formatXOF(order.total)}</span>
               </div>
             </div>
@@ -363,38 +367,36 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
         {/* Paiement */}
         <Card>
           <CardContent className="p-5">
-            <h2 className="font-display text-lg font-semibold">Paiement — {paymentLabel}</h2>
+            <h2 className="font-display text-lg font-semibold">{t('conf.payment')} — {paymentLabel}</h2>
             {order.paymentMethod === 'mobile_money' ? (
               <p className="mt-3 text-sm text-muted-foreground">
                 {settings?.mobileMoneyInfo ||
-                  'Les instructions Mobile Money (MTN MoMo / Moov Money) vous seront envoyées par e-mail et WhatsApp.'}
+                  t('conf.pay.momo')}
               </p>
             ) : order.paymentMethod === 'bank_transfer' ? (
               <p className="mt-3 text-sm text-muted-foreground">
                 {settings?.bankTransferInfo ||
-                  'Les coordonnées bancaires vous seront communiquées par e-mail pour effectuer le virement.'}
+                  t('conf.pay.bank')}
               </p>
             ) : order.paymentMethod === 'cod' ? (
               <p className="mt-3 text-sm text-muted-foreground">
-                Préparez le montant exact en espèces : le paiement se fait à la réception de votre
-                colis.
+                {t('conf.pay.cod')}
               </p>
             ) : (
               <p className="mt-3 text-sm text-muted-foreground">
-                L&apos;atelier vous enverra un lien de paiement sécurisé par e-mail.
+                {t('conf.pay.card')}
               </p>
             )}
             {waDigits ? (
               <p className="mt-2 text-xs text-muted-foreground">
-                Une confirmation est possible via WhatsApp au {settings?.whatsappNumber}.
+                {t('conf.pay.wa')} {settings?.whatsappNumber}.
               </p>
             ) : null}
             <Alert className="mt-4 border-amber-300 bg-amber-50 text-amber-900">
               <ShieldCheck className="h-4 w-4" />
-              <AlertTitle>Statut du paiement</AlertTitle>
+              <AlertTitle>{t('conf.pay.status.title')}</AlertTitle>
               <AlertDescription>
-                Votre commande est enregistrée avec le statut « Paiement en attente » ; elle ne sera
-                marquée comme payée qu&apos;après confirmation effective par l&apos;atelier.
+                {t('conf.pay.status.text')}
               </AlertDescription>
             </Alert>
           </CardContent>
@@ -405,21 +407,20 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
       <Alert className="mt-6 border-primary/40 bg-accent/40">
         <CheckCircle2 className="h-4 w-4 text-primary" />
         <AlertDescription>
-          Les étapes de fabrication et d&apos;expédition seront visibles dans le suivi et votre espace
-          client.
+          {t('conf.timeline.note')}
         </AlertDescription>
       </Alert>
 
       {/* Actions */}
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <Button asChild className="h-11 sm:flex-1">
-          <Link to={`/suivi?number=${encodeURIComponent(order.number)}`}>Suivre ma commande</Link>
+          <Link to={`/suivi?number=${encodeURIComponent(order.number)}`}>{t('nav.track')}</Link>
         </Button>
         {waDigits ? (
           <Button asChild variant="outline" className="h-11 sm:flex-1">
             <a
               href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
-                `Bonjour, je viens de passer la commande ${order.number}`
+                t('conf.wa.message', { number: order.number })
               )}`}
               target="_blank"
               rel="noopener noreferrer"
@@ -432,14 +433,14 @@ export function ConfirmationView({ orderNumber }: { orderNumber: string }) {
           <Button asChild variant="outline" className="h-11 sm:flex-1">
             <Link to="/info/contact">
               <Mail className="mr-2 h-4 w-4" />
-              Nous écrire
+              {t('conf.writeUs')}
             </Link>
           </Button>
         )}
         <Button asChild variant="ghost" className="h-11 sm:flex-1">
           <Link to="/">
             <Store className="mr-2 h-4 w-4" />
-            Retour à la boutique
+            {t('conf.backToShop')}
           </Link>
         </Button>
       </div>

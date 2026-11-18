@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAdmin } from '@/lib/admin-guard'
+import { requireAdminSection } from '@/lib/admin-guard'
 import { parseJson } from '@/lib/session-server'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: NextRequest) {
-  const denied = await requireAdmin()
+  const denied = await requireAdminSection('requests')
   if (denied) return denied
   const status = req.nextUrl.searchParams.get('status') || ''
   const where: Record<string, unknown> = status ? { status } : {}

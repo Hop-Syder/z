@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAdmin } from '@/lib/admin-guard'
+import { requireAdminSection } from '@/lib/admin-guard'
 import { toOrderDTO } from '@/app/api/orders/track/route'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: NextRequest) {
-  const denied = await requireAdmin()
+  const denied = await requireAdminSection('orders')
   if (denied) return denied
   const sp = req.nextUrl.searchParams
   const status = sp.get('status') || ''

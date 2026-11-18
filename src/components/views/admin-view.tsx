@@ -1,12 +1,17 @@
 'use client'
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Banknote,
+  Bell,
   Clock,
+  CreditCard,
   ExternalLink,
+  FileText,
   Gem,
   Hammer,
+  House,
+  Image as ImageIcon,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -14,7 +19,10 @@ import {
   MessageSquareQuote,
   MessageSquareText,
   Package,
+  ScrollText,
+  Search,
   Settings,
+  ShieldCheck,
   ShoppingCart,
   ShoppingBag,
   Sparkles,
@@ -36,14 +44,33 @@ import {
   Tooltip,
 } from 'recharts'
 import { api, ApiError } from '@/lib/api'
-import { formatXOF } from '@/lib/format'
+import { formatXOF, formatDateTime } from '@/lib/format'
 import { Link } from '@/lib/router'
+import { can, roleLabel } from '@/lib/admin-permissions'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Badge } from '@/components/ui/badge'
 import { AdminLogin } from '@/components/admin/admin-login'
 import { AdminProducts } from '@/components/admin/admin-products'
 import { AdminOrders } from '@/components/admin/admin-orders'
 import { AdminRequests } from '@/components/admin/admin-requests'
+import { AdminClients } from '@/components/admin/admin-clients'
+import { AdminMedia } from '@/components/admin/admin-media'
+import { AdminPages } from '@/components/admin/admin-pages'
+import { AdminHome } from '@/components/admin/admin-home'
+import { AdminPayments } from '@/components/admin/admin-payments'
+import { AdminUsers } from '@/components/admin/admin-users'
+import { AdminAudit } from '@/components/admin/admin-audit'
 import {
   AdminShipping,
   AdminPromos,
@@ -71,6 +98,11 @@ type AdminStats = {
   topCustomized: { name: string; qty: number; revenue: number; customized: number }[]
   evolution: { month: string; orders: number; revenue: number }[]
   geo: { place: string; count: number }[]
+  role?: string
+  username?: string
+  lowStock?: { id: string; name: string; stock: number }[]
+  recentCustomers?: { id: string; name: string; email: string; createdAt: string }[]
+  latestOrders?: { number: string; customerName: string; total: number; status: string; createdAt: string }[]
 }
 
 type TabKey =
@@ -78,24 +110,38 @@ type TabKey =
   | 'products'
   | 'categories'
   | 'orders'
+  | 'clients'
   | 'requests'
   | 'shipping'
   | 'promos'
   | 'reviews'
   | 'newsletter'
+  | 'media'
+  | 'pages'
+  | 'home'
+  | 'payments'
+  | 'users'
+  | 'audit'
   | 'settings'
 
-const NAV_ITEMS: { key: TabKey; label: string; icon: LucideIcon }[] = [
-  { key: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
-  { key: 'products', label: 'Produits', icon: Package },
-  { key: 'categories', label: 'Catégories', icon: Tags },
-  { key: 'orders', label: 'Commandes', icon: ShoppingCart },
-  { key: 'requests', label: 'Devis sur mesure', icon: MessageSquareQuote },
-  { key: 'shipping', label: 'Livraison', icon: Truck },
-  { key: 'promos', label: 'Codes promo', icon: TicketPercent },
-  { key: 'reviews', label: 'Avis & Témoignages', icon: MessageSquareText },
-  { key: 'newsletter', label: 'Newsletter', icon: Mail },
-  { key: 'settings', label: 'Réglages', icon: Settings },
+const NAV_ITEMS: { key: TabKey; label: string; icon: LucideIcon; section: string }[] = [
+  { key: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard, section: 'dashboard' },
+  { key: 'products', label: 'Produits', icon: Package, section: 'products' },
+  { key: 'categories', label: 'Catégories', icon: Tags, section: 'categories' },
+  { key: 'orders', label: 'Commandes', icon: ShoppingCart, section: 'orders' },
+  { key: 'clients', label: 'Clients', icon: Users, section: 'clients' },
+  { key: 'requests', label: 'Devis sur mesure', icon: MessageSquareQuote, section: 'requests' },
+  { key: 'media', label: 'Médiathèque', icon: ImageIcon, section: 'media' },
+  { key: 'pages', label: 'Pages', icon: FileText, section: 'pages' },
+  { key: 'home', label: "Page d'accueil", icon: House, section: 'home' },
+  { key: 'promos', label: 'Codes promo', icon: TicketPercent, section: 'promos' },
+  { key: 'reviews', label: 'Avis & Témoignages', icon: MessageSquareText, section: 'reviews' },
+  { key: 'newsletter', label: 'Newsletter', icon: Mail, section: 'newsletter' },
+  { key: 'shipping', label: 'Livraison', icon: Truck, section: 'settings' },
+  { key: 'payments', label: 'Paiements', icon: CreditCard, section: 'payments' },
+  { key: 'audit', label: "Journal d'audit", icon: ScrollText, section: 'audit' },
+  { key: 'users', label: 'Administrateurs', icon: ShieldCheck, section: 'users' },
+  { key: 'settings', label: 'Réglages', icon: Settings, section: 'settings' },
 ]
 
 const ORANGE = '#EA580C'
@@ -165,6 +211,211 @@ function EvolutionTooltip({
   )
 }
 
+/* ------------------------ Recherche globale (barre) ------------------------ */
+
+type SearchResults = {
+  products: { id: string; name: string; slug: string; image: string; price: number }[]
+  orders: { id: string; number: string; customerName: string; total: number; status: string }[]
+  clients: { id: string; name: string; email: string }[]
+}
+
+const EMPTY_RESULTS: SearchResults = { products: [], orders: [], clients: [] }
+
+function GlobalSearch({ onOpenTab }: { onOpenTab: (tab: TabKey) => void }) {
+  const [q, setQ] = useState('')
+  const [results, setResults] = useState<SearchResults>(EMPTY_RESULTS)
+  const [open, setOpen] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const boxRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const query = q.trim()
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    if (query.length < 2) {
+      // Réinitialisation asynchrone pour éviter un setState synchrone dans l'effet.
+      const t = setTimeout(() => {
+        setResults(EMPTY_RESULTS)
+        setOpen(false)
+      }, 0)
+      return () => clearTimeout(t)
+    }
+    debounceRef.current = setTimeout(() => {
+      api
+        .get<SearchResults>(`/api/admin/search?q=${encodeURIComponent(query)}`)
+        .then((d) => {
+          setResults(d)
+          setOpen(true)
+          setActiveIndex(0)
+        })
+        .catch(() => undefined)
+    }, 300)
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+  }, [q])
+
+  useEffect(() => {
+    function onDocClick(e: MouseEvent) {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDocClick)
+    return () => document.removeEventListener('mousedown', onDocClick)
+  }, [])
+
+  const lines: { tab: TabKey; group: string; label: string; sub?: string }[] = [
+    ...results.products.map((p) => ({ tab: 'products' as TabKey, group: 'Produit', label: p.name, sub: formatXOF(p.price) })),
+    ...results.orders.map((o) => ({ tab: 'orders' as TabKey, group: 'Commande', label: `${o.number} — ${o.customerName}`, sub: formatXOF(o.total) })),
+    ...results.clients.map((c) => ({ tab: 'clients' as TabKey, group: 'Client', label: c.name || c.email, sub: c.email })),
+  ]
+
+  function openAt(index: number) {
+    const line = lines[index]
+    if (!line) return
+    onOpenTab(line.tab)
+    setOpen(false)
+    setQ('')
+  }
+
+  return (
+    <div ref={boxRef} className="relative hidden md:block">
+      <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ivory/50" aria-hidden />
+      <Input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onFocus={() => {
+          if (lines.length > 0) setOpen(true)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setOpen(false)
+          if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            setActiveIndex((i) => Math.min(lines.length - 1, i + 1))
+          }
+          if (e.key === 'ArrowUp') {
+            e.preventDefault()
+            setActiveIndex((i) => Math.max(0, i - 1))
+          }
+          if (e.key === 'Enter' && open && lines[activeIndex]) {
+            e.preventDefault()
+            openAt(activeIndex)
+          }
+        }}
+        placeholder="Rechercher un produit, une commande, un client…"
+        aria-label="Recherche globale"
+        className="w-72 border-ivory/30 bg-ivory/10 pl-9 text-ivory placeholder:text-ivory/50 lg:w-80"
+      />
+      {open && lines.length > 0 ? (
+        <div
+          role="listbox"
+          aria-label="Résultats de recherche"
+          className="absolute right-0 top-full z-50 mt-2 max-h-80 w-[22rem] overflow-y-auto rounded-lg border bg-popover p-1.5 shadow-lg custom-scrollbar lg:w-80"
+        >
+          {lines.map((line, i) => (
+            <button
+              key={`${line.group}-${line.label}-${i}`}
+              type="button"
+              role="option"
+              aria-selected={i === activeIndex}
+              onMouseEnter={() => setActiveIndex(i)}
+              onClick={() => openAt(i)}
+              className={`flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors ${
+                i === activeIndex ? 'bg-accent text-accent-foreground' : 'text-foreground hover:bg-secondary'
+              }`}
+            >
+              <span className="min-w-0">
+                <span className="block truncate font-medium">{line.label}</span>
+                <span className="block text-xs text-muted-foreground">{line.group}</span>
+              </span>
+              {line.sub ? <span className="shrink-0 text-xs text-muted-foreground">{line.sub}</span> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/* ---------------------- Notifications (cloche) ---------------------- */
+
+function NotificationsBell({
+  ordersPending,
+  requestsPending,
+  latestOrders,
+  onOpenTab,
+}: {
+  ordersPending: number
+  requestsPending: number
+  latestOrders: { number: string; customerName: string; total: number; status: string; createdAt: string }[]
+  onOpenTab: (tab: TabKey) => void
+}) {
+  const awaiting = latestOrders.filter((o) => o.status === 'recue' || o.status === 'paiement_attente' || o.status === 'attente_validation_client' || o.status === 'personnalisation_a_valider')
+  const total = ordersPending + requestsPending
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Notifications : ${total} action(s) à traiter`}
+          className="relative inline-flex h-9 w-9 items-center justify-center rounded-md border border-ivory/30 text-ivory transition-colors hover:bg-ivory/10"
+        >
+          <Bell className="h-4 w-4" aria-hidden />
+          {total > 0 ? (
+            <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground">
+              {total > 99 ? '99+' : total}
+            </span>
+          ) : null}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 p-0">
+        <div className="border-b px-4 py-3">
+          <p className="font-display text-sm font-bold">Actions à traiter</p>
+          <p className="text-xs text-muted-foreground">
+            {ordersPending} commande(s) en cours · {requestsPending} demande(s) sur mesure
+          </p>
+        </div>
+        <div className="max-h-72 overflow-y-auto custom-scrollbar">
+          {awaiting.length === 0 ? (
+            <p className="px-4 py-6 text-center text-sm text-muted-foreground">Aucune commande en attente d&apos;action.</p>
+          ) : (
+            <ul className="py-1">
+              {awaiting.slice(0, 6).map((o) => (
+                <li key={o.number}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenTab('orders')}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-secondary"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{o.number}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {o.customerName} · {formatDateTime(o.createdAt)}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs font-semibold">{formatXOF(o.total)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="border-t px-4 py-2.5">
+          <button
+            type="button"
+            onClick={() => onOpenTab(requestsPending > 0 ? 'requests' : 'orders')}
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            {requestsPending > 0
+              ? `Traiter les ${requestsPending} demande(s) sur mesure →`
+              : 'Voir toutes les commandes →'}
+          </button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 /* -------------------------------- Dashboard -------------------------------- */
 
 function Dashboard({ stats }: { stats: AdminStats }) {
@@ -180,6 +431,9 @@ function Dashboard({ stats }: { stats: AdminStats }) {
   ]
 
   const maxGeo = Math.max(1, ...stats.geo.map((g) => g.count))
+  const lowStock = stats.lowStock || []
+  const recentCustomers = stats.recentCustomers || []
+  const latestOrders = stats.latestOrders || []
 
   return (
     <div className="space-y-5">
@@ -334,6 +588,71 @@ function Dashboard({ stats }: { stats: AdminStats }) {
           </div>
         )}
       </section>
+
+      {/* Activités récentes */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        {/* Stock faible */}
+        <section className="rounded-lg border bg-card p-4 sm:p-5">
+          <h2 className="mb-3 font-display text-lg font-bold">Stock faible</h2>
+          {lowStock.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">Tous les stocks sont suffisants.</p>
+          ) : (
+            <ul className="space-y-2">
+              {lowStock.map((p) => (
+                <li key={p.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="truncate">{p.name}</span>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${
+                      p.stock === 0 ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {p.stock} en stock
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Derniers clients */}
+        <section className="rounded-lg border bg-card p-4 sm:p-5">
+          <h2 className="mb-3 font-display text-lg font-bold">Derniers clients</h2>
+          {recentCustomers.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">Aucun client inscrit pour le moment.</p>
+          ) : (
+            <ul className="space-y-2">
+              {recentCustomers.map((c) => (
+                <li key={c.id} className="text-sm">
+                  <span className="block truncate font-medium">{c.name || 'Client sans nom'}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{c.email}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Dernières commandes */}
+        <section className="rounded-lg border bg-card p-4 sm:p-5">
+          <h2 className="mb-3 font-display text-lg font-bold">Dernières commandes</h2>
+          {latestOrders.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">Aucune commande pour le moment.</p>
+          ) : (
+            <ul className="space-y-2">
+              {latestOrders.map((o) => (
+                <li key={o.number} className="text-sm">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate font-medium">{o.number}</span>
+                    <span className="shrink-0 font-semibold">{formatXOF(o.total)}</span>
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {o.customerName} · {formatDateTime(o.createdAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   )
 }
@@ -397,6 +716,14 @@ export function AdminView() {
     )
   }
 
+  const role = stats.role || 'super_admin'
+  const username = stats.username || 'admin'
+  const visibleNav = NAV_ITEMS.filter((item) => can(role, item.section))
+
+  // Garde-fou dérivé : si l'onglet courant n'est pas permis pour ce rôle, on affiche le tableau de bord.
+  const currentNavItem = NAV_ITEMS.find((n) => n.key === tab)
+  const effectiveTab: TabKey = currentNavItem && !can(role, currentNavItem.section) ? 'dashboard' : tab
+
   const ordersPending =
     (stats.statusCounts['recue'] || 0) +
     (stats.statusCounts['paiement_attente'] || 0) +
@@ -407,6 +734,13 @@ export function AdminView() {
     if (key === 'orders') return ordersPending
     if (key === 'requests') return requestsPending
     return 0
+  }
+
+  function openTab(next: TabKey) {
+    const item = NAV_ITEMS.find((n) => n.key === next)
+    if (item && !can(role, item.section)) return
+    setTab(next)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
@@ -423,24 +757,47 @@ export function AdminView() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Link
-            to="/"
-            ariaLabel="Retour à la boutique"
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-ivory/30 px-3 text-sm font-medium text-ivory transition-colors hover:bg-ivory/10"
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">Retour à la boutique</span>
-          </Link>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleLogout}
-            aria-label="Déconnexion"
-            className="border-ivory/30 bg-transparent text-ivory hover:bg-ivory/10 hover:text-ivory"
-          >
-            <LogOut className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">Déconnexion</span>
-          </Button>
+          <GlobalSearch onOpenTab={openTab} />
+          <NotificationsBell
+            ordersPending={ordersPending}
+            requestsPending={requestsPending}
+            latestOrders={stats.latestOrders || []}
+            onOpenTab={openTab}
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="Menu du compte administrateur"
+                className="inline-flex h-9 items-center gap-2 rounded-md border border-ivory/30 px-2.5 text-sm font-medium text-ivory transition-colors hover:bg-ivory/10"
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gold/80 text-xs font-bold uppercase text-noir">
+                  {username.charAt(0)}
+                </span>
+                <span className="hidden max-w-[140px] truncate lg:inline">{username}</span>
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuLabel>
+                <span className="block truncate">{username}</span>
+                <Badge variant="outline" className="mt-1 bg-accent text-accent-foreground">
+                  {roleLabel(role)}
+                </Badge>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link to="/" ariaLabel="Retour à la boutique" className="flex w-full cursor-pointer items-center gap-2">
+                  <ExternalLink className="h-4 w-4" aria-hidden /> Retour à la boutique
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={handleLogout}
+                className="cursor-pointer text-destructive focus:text-destructive"
+              >
+                <LogOut className="h-4 w-4" aria-hidden /> Déconnexion
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 
@@ -449,15 +806,15 @@ export function AdminView() {
         <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-60 shrink-0 border-r bg-card md:block">
           <nav aria-label="Navigation de l'administration" className="h-full overflow-y-auto p-3 custom-scrollbar">
             <ul className="flex flex-col gap-1">
-              {NAV_ITEMS.map((item) => {
+              {visibleNav.map((item) => {
                 const Icon = item.icon
                 const badge = badgeFor(item.key)
-                const isActive = tab === item.key
+                const isActive = effectiveTab === item.key
                 return (
                   <li key={item.key}>
                     <button
                       type="button"
-                      onClick={() => setTab(item.key)}
+                      onClick={() => openTab(item.key)}
                       aria-current={isActive ? 'page' : undefined}
                       className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
                         isActive
@@ -486,15 +843,15 @@ export function AdminView() {
             aria-label="Navigation de l'administration"
             className="flex gap-1.5 overflow-x-auto border-b bg-card px-3 py-2 custom-scrollbar md:hidden"
           >
-            {NAV_ITEMS.map((item) => {
+            {visibleNav.map((item) => {
               const Icon = item.icon
               const badge = badgeFor(item.key)
-              const isActive = tab === item.key
+              const isActive = effectiveTab === item.key
               return (
                 <button
                   key={item.key}
                   type="button"
-                  onClick={() => setTab(item.key)}
+                  onClick={() => openTab(item.key)}
                   aria-current={isActive ? 'page' : undefined}
                   className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                     isActive ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-secondary'
@@ -513,8 +870,8 @@ export function AdminView() {
           </nav>
 
           <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
-            {tab === 'dashboard' && <Dashboard stats={stats} />}
-            {tab === 'products' && (
+            {effectiveTab === 'dashboard' && <Dashboard stats={stats} />}
+            {effectiveTab === 'products' && (
               <div>
                 <PageHeader
                   title="Produits"
@@ -523,7 +880,7 @@ export function AdminView() {
                 <AdminProducts key="products" initialTab="products" onUnauthorized={handleUnauthorized} />
               </div>
             )}
-            {tab === 'categories' && (
+            {effectiveTab === 'categories' && (
               <div>
                 <PageHeader
                   title="Catégories"
@@ -532,7 +889,7 @@ export function AdminView() {
                 <AdminProducts key="categories" initialTab="categories" onUnauthorized={handleUnauthorized} />
               </div>
             )}
-            {tab === 'orders' && (
+            {effectiveTab === 'orders' && (
               <div>
                 <PageHeader
                   title="Commandes"
@@ -541,7 +898,16 @@ export function AdminView() {
                 <AdminOrders onUnauthorized={handleUnauthorized} onChanged={loadStats} />
               </div>
             )}
-            {tab === 'requests' && (
+            {effectiveTab === 'clients' && (
+              <div>
+                <PageHeader
+                  title="Clients"
+                  description="Comptes clients, historique de commandes et adresses de livraison."
+                />
+                <AdminClients onUnauthorized={handleUnauthorized} />
+              </div>
+            )}
+            {effectiveTab === 'requests' && (
               <div>
                 <PageHeader
                   title="Devis sur mesure"
@@ -550,17 +916,71 @@ export function AdminView() {
                 <AdminRequests onUnauthorized={handleUnauthorized} onChanged={loadStats} />
               </div>
             )}
-            {tab === 'shipping' && <AdminShipping onUnauthorized={handleUnauthorized} />}
-            {tab === 'promos' && <AdminPromos onUnauthorized={handleUnauthorized} />}
-            {tab === 'reviews' && <AdminReviews onUnauthorized={handleUnauthorized} />}
-            {tab === 'newsletter' && <AdminNewsletter onUnauthorized={handleUnauthorized} />}
-            {tab === 'settings' && (
+            {effectiveTab === 'media' && (
+              <div>
+                <PageHeader
+                  title="Médiathèque"
+                  description="Bibliothèque d'images partagée : produits, catégories, page d'accueil et contenus."
+                />
+                <AdminMedia onUnauthorized={handleUnauthorized} />
+              </div>
+            )}
+            {effectiveTab === 'pages' && (
+              <div>
+                <PageHeader
+                  title="Pages"
+                  description="Pages de contenu du site : informations légales, FAQ, contact et pages personnalisées."
+                />
+                <AdminPages onUnauthorized={handleUnauthorized} />
+              </div>
+            )}
+            {effectiveTab === 'home' && (
+              <div>
+                <PageHeader
+                  title="Page d'accueil"
+                  description="Contenu et sections affichées sur la page d'accueil de la boutique."
+                />
+                <AdminHome onUnauthorized={handleUnauthorized} />
+              </div>
+            )}
+            {effectiveTab === 'shipping' && <AdminShipping onUnauthorized={handleUnauthorized} />}
+            {effectiveTab === 'promos' && <AdminPromos onUnauthorized={handleUnauthorized} />}
+            {effectiveTab === 'reviews' && <AdminReviews onUnauthorized={handleUnauthorized} />}
+            {effectiveTab === 'newsletter' && <AdminNewsletter onUnauthorized={handleUnauthorized} />}
+            {effectiveTab === 'payments' && (
+              <div>
+                <PageHeader
+                  title="Paiements"
+                  description="Moyens de paiement proposés aux clients et instructions associées."
+                />
+                <AdminPayments onUnauthorized={handleUnauthorized} />
+              </div>
+            )}
+            {effectiveTab === 'audit' && (
+              <div>
+                <PageHeader
+                  title="Journal d'audit"
+                  description="Historique des actions sensibles réalisées dans l'espace d'administration."
+                />
+                <AdminAudit onUnauthorized={handleUnauthorized} />
+              </div>
+            )}
+            {effectiveTab === 'users' && (
+              <div>
+                <PageHeader
+                  title="Administrateurs"
+                  description="Comptes de l'équipe et rôles associés. Réservé au super administrateur."
+                />
+                <AdminUsers onUnauthorized={handleUnauthorized} />
+              </div>
+            )}
+            {effectiveTab === 'settings' && (
               <div>
                 <PageHeader
                   title="Réglages"
                   description="Informations de contact, paiements, livraison offerte et sécurité de l'espace d'administration."
                 />
-                <AdminSettings onUnauthorized={handleUnauthorized} />
+                <AdminSettings onUnauthorized={handleUnauthorized} role={role} />
               </div>
             )}
           </main>

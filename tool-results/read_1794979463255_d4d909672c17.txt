@@ -1,0 +1,1357 @@
+     1→'use client'
+     2→
+     3→import { useCallback, useEffect, useState, type ReactNode } from 'react'
+     4→import {
+     5→  Check,
+     6→  Copy,
+     7→  Database,
+     8→  Globe,
+     9→  Lock,
+    10→  Mail,
+    11→  Pencil,
+    12→  Plus,
+    13→  Save,
+    14→  Store,
+    15→  Trash2,
+    16→  Truck,
+    17→  Wallet,
+    18→  X,
+    19→} from 'lucide-react'
+    20→import { toast } from 'sonner'
+    21→import { api } from '@/lib/api'
+    22→import { formatXOF, formatDate, delayLabel } from '@/lib/format'
+    23→import { COUNTRIES, DELIVERY_MODES } from '@/lib/constants'
+    24→import { Button } from '@/components/ui/button'
+    25→import { Input } from '@/components/ui/input'
+    26→import { Textarea } from '@/components/ui/textarea'
+    27→import { Switch } from '@/components/ui/switch'
+    28→import { Badge } from '@/components/ui/badge'
+    29→import { Card, CardContent } from '@/components/ui/card'
+    30→import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+    31→import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+    32→import {
+    33→  AlertDialog,
+    34→  AlertDialogAction,
+    35→  AlertDialogCancel,
+    36→  AlertDialogContent,
+    37→  AlertDialogDescription,
+    38→  AlertDialogFooter,
+    39→  AlertDialogHeader,
+    40→  AlertDialogTitle,
+    41→} from '@/components/ui/alert-dialog'
+    42→import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+    43→import {
+    44→  EmptyState,
+    45→  Field,
+    46→  InfoNote,
+    47→  LoadingState,
+    48→  reportAdminError,
+    49→  Stars,
+    50→  type AdminSectionProps,
+    51→} from '@/components/admin/admin-shared'
+    52→
+    53→/* ============================== 5. LIVRAISON ============================== */
+    54→
+    55→type ShippingRate = {
+    56→  id: string
+    57→  country: string
+    58→  city: string
+    59→  mode: string
+    60→  carrier: string
+    61→  price: number
+    62→  daysMin: number
+    63→  daysMax: number
+    64→  active: boolean
+    65→}
+    66→
+    67→type RateDraft = { country: string; city: string; mode: string; carrier: string; price: string; daysMin: string; daysMax: string; active: boolean }
+    68→
+    69→const EMPTY_RATE: RateDraft = { country: '', city: '', mode: 'domicile', carrier: '', price: '', daysMin: '2', daysMax: '5', active: true }
+    70→
+    71→export function AdminShipping({ onUnauthorized }: AdminSectionProps) {
+    72→  const [rates, setRates] = useState<ShippingRate[]>([])
+    73→  const [loading, setLoading] = useState(true)
+    74→  const [dialogOpen, setDialogOpen] = useState(false)
+    75→  const [editing, setEditing] = useState<ShippingRate | null>(null)
+    76→  const [draft, setDraft] = useState<RateDraft>(EMPTY_RATE)
+    77→  const [saving, setSaving] = useState(false)
+    78→  const [deleteTarget, setDeleteTarget] = useState<ShippingRate | null>(null)
+    79→
+    80→  const fetchRates = useCallback(() => {
+    81→    api
+    82→      .get<{ rates: ShippingRate[] }>('/api/admin/shipping-rates')
+    83→      .then((d) => {
+    84→        setRates(d.rates)
+    85→        setLoading(false)
+    86→      })
+    87→      .catch((err: unknown) => {
+    88→        setLoading(false)
+    89→        reportAdminError(err, onUnauthorized, 'Impossible de charger les tarifs de livraison.')
+    90→      })
+    91→  }, [onUnauthorized])
+    92→
+    93→  useEffect(() => {
+    94→    fetchRates()
+    95→  }, [fetchRates])
+    96→
+    97→  function openCreate() {
+    98→    setEditing(null)
+    99→    setDraft(EMPTY_RATE)
+   100→    setDialogOpen(true)
+   101→  }
+   102→
+   103→  function openEdit(r: ShippingRate) {
+   104→    setEditing(r)
+   105→    setDraft({
+   106→      country: r.country,
+   107→      city: r.city,
+   108→      mode: r.mode || 'domicile',
+   109→      carrier: r.carrier,
+   110→      price: String(r.price),
+   111→      daysMin: String(r.daysMin),
+   112→      daysMax: String(r.daysMax),
+   113→      active: r.active,
+   114→    })
+   115→    setDialogOpen(true)
+   116→  }
+   117→
+   118→  function handleSave() {
+   119→    if (!draft.country.trim()) {
+   120→      toast.error('Le pays est requis.')
+   121→      return
+   122→    }
+   123→    const payload = {
+   124→      country: draft.country.trim(),
+   125→      city: draft.city.trim(),
+   126→      mode: draft.mode,
+   127→      carrier: draft.carrier.trim(),
+   128→      price: Number(draft.price) || 0,
+   129→      daysMin: Number(draft.daysMin) || 1,
+   130→      daysMax: Number(draft.daysMax) || 3,
+   131→      active: draft.active,
+   132→    }
+   133→    setSaving(true)
+   134→    const request = editing
+   135→      ? api.put(`/api/admin/shipping-rates/${editing.id}`, payload)
+   136→      : api.post('/api/admin/shipping-rates', payload)
+   137→    request
+   138→      .then(() => {
+   139→        toast.success(editing ? 'Tarif mis à jour.' : 'Tarif créé.')
+   140→        setDialogOpen(false)
+   141→        fetchRates()
+   142→      })
+   143→      .catch((err: unknown) => reportAdminError(err, onUnauthorized, 'Enregistrement impossible.'))
+   144→      .finally(() => setSaving(false))
+   145→  }
+   146→
+   147→  function toggleActive(r: ShippingRate, active: boolean) {
+   148→    api
+   149→      .put(`/api/admin/shipping-rates/${r.id}`, { active })
+   150→      .then(() => fetchRates())
+   151→      .catch((err: unknown) => reportAdminError(err, onUnauthorized))
+   152→  }
+   153→
+   154→  function handleDelete() {
+   155→    if (!deleteTarget) return
+   156→    api
+   157→      .del(`/api/admin/shipping-rates/${deleteTarget.id}`)
+   158→      .then(() => {
+   159→        toast.success('Tarif supprimé.')
+   160→        setDeleteTarget(null)
+   161→        fetchRates()
+   162→      })
+   163→      .catch((err: unknown) => reportAdminError(err, onUnauthorized))
+   164→  }
+   165→
+   166→  return (
+   167→    <div className="space-y-4">
+   168→      <div className="flex flex-wrap items-center justify-between gap-3">
+   169→        <h2 className="font-display text-xl font-bold">Tarifs de livraison</h2>
+   170→        <Button onClick={openCreate}>
+   171→          <Plus className="h-4 w-4" aria-hidden /> Nouveau tarif
+   172→        </Button>
+   173→      </div>
+   174→
+   175→      <InfoNote>
+   176→        Ces tarifs alimentent le tunnel de commande du site. Une destination sans tarif actif devient une invitation à
+   177→        demander un devis de livraison. Le seuil de livraison offerte se règle dans l&apos;onglet Réglages.
+   178→      </InfoNote>
+   179→
+   180→      {loading ? (
+   181→        <LoadingState label="Chargement des tarifs…" />
+   182→      ) : rates.length === 0 ? (
+   183→        <EmptyState
+   184→          title="Aucun tarif de livraison"
+   185→          description="Ajoutez au moins un tarif pour votre pays principal afin que les clients puissent commander."
+   186→        />
+   187→      ) : (
+   188→        <div className="overflow-hidden rounded-lg border bg-card">
+   189→          <Table className="min-w-[760px]">
+   190→            <TableHeader>
+   191→              <TableRow>
+   192→                <TableHead className="pl-4">Pays</TableHead>
+   193→                <TableHead>Ville</TableHead>
+   194→                <TableHead>Mode</TableHead>
+   195→                <TableHead>Transporteur</TableHead>
+   196→                <TableHead>Prix</TableHead>
+   197→                <TableHead>Délais</TableHead>
+   198→                <TableHead>Active</TableHead>
+   199→                <TableHead className="pr-4 text-right">Actions</TableHead>
+   200→              </TableRow>
+   201→            </TableHeader>
+   202→            <TableBody>
+   203→              {rates.map((r) => (
+   204→                <TableRow key={r.id}>
+   205→                  <TableCell className="pl-4 text-sm font-medium">{r.country}</TableCell>
+   206→                  <TableCell className="text-sm text-muted-foreground">{r.city || 'Toutes les villes'}</TableCell>
+   207→                  <TableCell className="text-sm">{DELIVERY_MODES[r.mode] || r.mode}</TableCell>
+   208→                  <TableCell className="text-sm text-muted-foreground">{r.carrier || '—'}</TableCell>
+   209→                  <TableCell className="whitespace-nowrap text-sm font-semibold">{formatXOF(r.price)}</TableCell>
+   210→                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+   211→                    {delayLabel(r.daysMin, r.daysMax)}
+   212→                  </TableCell>
+   213→                  <TableCell>
+   214→                    <Switch
+   215→                      checked={r.active}
+   216→                      onCheckedChange={(v) => toggleActive(r, v)}
+   217→                      aria-label={`Tarif actif : ${r.country} ${r.city}`}
+   218→                    />
+   219→                  </TableCell>
+   220→                  <TableCell className="pr-4 text-right">
+   221→                    <div className="inline-flex justify-end gap-1">
+   222→                      <Button variant="ghost" size="icon" aria-label={`Modifier le tarif ${r.country} ${r.city}`} onClick={() => openEdit(r)}>
+   223→                        <Pencil className="h-4 w-4" aria-hidden />
+   224→                      </Button>
+   225→                      <Button variant="ghost" size="icon" aria-label={`Supprimer le tarif ${r.country} ${r.city}`} onClick={() => setDeleteTarget(r)}>
+   226→                        <Trash2 className="h-4 w-4 text-destructive" aria-hidden />
+   227→                      </Button>
+   228→                    </div>
+   229→                  </TableCell>
+   230→                </TableRow>
+   231→              ))}
+   232→            </TableBody>
+   233→          </Table>
+   234→        </div>
+   235→      )}
+   236→
+   237→      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+   238→        <DialogContent className="max-w-lg">
+   239→          <DialogHeader>
+   240→            <DialogTitle>{editing ? 'Modifier le tarif' : 'Nouveau tarif de livraison'}</DialogTitle>
+   241→            <DialogDescription>
+   242→              Laissez la ville vide pour appliquer le tarif à tout le pays.
+   243→            </DialogDescription>
+   244→          </DialogHeader>
+   245→          <div className="space-y-4">
+   246→            <div className="grid grid-cols-2 gap-4">
+   247→              <Field label="Pays *">
+   248→                <Input
+   249→                  list="countries-shipping"
+   250→                  value={draft.country}
+   251→                  onChange={(e) => setDraft((d) => ({ ...d, country: e.target.value }))}
+   252→                  placeholder="Bénin"
+   253→                  aria-label="Pays du tarif"
+   254→                />
+   255→              </Field>
+   256→              <Field label="Ville" hint="Vide = tout le pays">
+   257→                <Input
+   258→                  value={draft.city}
+   259→                  onChange={(e) => setDraft((d) => ({ ...d, city: e.target.value }))}
+   260→                  placeholder="Cotonou"
+   261→                  aria-label="Ville du tarif"
+   262→                />
+   263→              </Field>
+   264→            </div>
+   265→            <datalist id="countries-shipping">
+   266→              {COUNTRIES.map((c) => (
+   267→                <option key={c} value={c} />
+   268→              ))}
+   269→            </datalist>
+   270→            <div className="grid grid-cols-2 gap-4">
+   271→              <Field label="Mode de livraison">
+   272→                <Select value={draft.mode} onValueChange={(v) => setDraft((d) => ({ ...d, mode: v }))}>
+   273→                  <SelectTrigger className="w-full" aria-label="Mode de livraison">
+   274→                    <SelectValue />
+   275→                  </SelectTrigger>
+   276→                  <SelectContent>
+   277→                    {(Object.keys(DELIVERY_MODES) as (keyof typeof DELIVERY_MODES)[]).map((k) => (
+   278→                      <SelectItem key={k} value={k}>
+   279→                        {DELIVERY_MODES[k]}
+   280→                      </SelectItem>
+   281→                    ))}
+   282→                  </SelectContent>
+   283→                </Select>
+   284→              </Field>
+   285→              <Field label="Transporteur">
+   286→                <Input
+   287→                  value={draft.carrier}
+   288→                  onChange={(e) => setDraft((d) => ({ ...d, carrier: e.target.value }))}
+   289→                  placeholder="Ex : ABC Express"
+   290→                  aria-label="Transporteur"
+   291→                />
+   292→              </Field>
+   293→            </div>
+   294→            <div className="grid grid-cols-3 gap-4">
+   295→              <Field label="Prix (FCFA)">
+   296→                <Input type="number" min="0" value={draft.price} onChange={(e) => setDraft((d) => ({ ...d, price: e.target.value }))} />
+   297→              </Field>
+   298→              <Field label="Délai min (j)">
+   299→                <Input type="number" min="0" value={draft.daysMin} onChange={(e) => setDraft((d) => ({ ...d, daysMin: e.target.value }))} />
+   300→              </Field>
+   301→              <Field label="Délai max (j)">
+   302→                <Input type="number" min="0" value={draft.daysMax} onChange={(e) => setDraft((d) => ({ ...d, daysMax: e.target.value }))} />
+   303→              </Field>
+   304→            </div>
+   305→            <label className="flex items-center gap-2 text-sm">
+   306→              <Switch checked={draft.active} onCheckedChange={(v) => setDraft((d) => ({ ...d, active: v }))} aria-label="Tarif actif" />
+   307→              Tarif actif (proposé aux clients)
+   308→            </label>
+   309→          </div>
+   310→          <DialogFooter>
+   311→            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
+   312→              Annuler
+   313→            </Button>
+   314→            <Button onClick={handleSave} disabled={saving}>
+   315→              {saving ? 'Enregistrement…' : 'Enregistrer'}
+   316→            </Button>
+   317→          </DialogFooter>
+   318→        </DialogContent>
+   319→      </Dialog>
+   320→
+   321→      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
+   322→        <AlertDialogContent>
+   323→          <AlertDialogHeader>
+   324→            <AlertDialogTitle>Supprimer ce tarif ?</AlertDialogTitle>
+   325→            <AlertDialogDescription>
+   326→              Le tarif « {deleteTarget?.country} {deleteTarget?.city ? `— ${deleteTarget.city}` : ''} » ne sera plus
+   327→              proposé aux clients lors du paiement.
+   328→            </AlertDialogDescription>
+   329→          </AlertDialogHeader>
+   330→          <AlertDialogFooter>
+   331→            <AlertDialogCancel>Annuler</AlertDialogCancel>
+   332→            <AlertDialogAction onClick={handleDelete}>Supprimer</AlertDialogAction>
+   333→          </AlertDialogFooter>
+   334→        </AlertDialogContent>
+   335→      </AlertDialog>
+   336→    </div>
+   337→  )
+   338→}
+   339→
+   340→/* ============================== 6. CODES PROMO ============================== */
+   341→
+   342→type Promo = {
+   343→  id: string
+   344→  code: string
+   345→  type: string
+   346→  value: number
+   347→  minAmount: number
+   348→  active: boolean
+   349→  maxUses: number
+   350→  uses: number
+   351→  expiresAt: string | null
+   352→}
+   353→
+   354→type PromoDraft = { code: string; type: string; value: string; minAmount: string; maxUses: string; expiresAt: string; active: boolean }
+   355→
+   356→const EMPTY_PROMO: PromoDraft = { code: '', type: 'percent', value: '', minAmount: '0', maxUses: '0', expiresAt: '', active: true }
+   357→
+   358→export function AdminPromos({ onUnauthorized }: AdminSectionProps) {
+   359→  const [promos, setPromos] = useState<Promo[]>([])
+   360→  const [loading, setLoading] = useState(true)
+   361→  const [dialogOpen, setDialogOpen] = useState(false)
+   362→  const [editing, setEditing] = useState<Promo | null>(null)
+   363→  const [draft, setDraft] = useState<PromoDraft>(EMPTY_PROMO)
+   364→  const [saving, setSaving] = useState(false)
+   365→  const [deleteTarget, setDeleteTarget] = useState<Promo | null>(null)
+   366→
+   367→  const fetchPromos = useCallback(() => {
+   368→    api
+   369→      .get<{ promos: Promo[] }>('/api/admin/promos')
+   370→      .then((d) => {
+   371→        setPromos(d.promos)
+   372→        setLoading(false)
+   373→      })
+   374→      .catch((err: unknown) => {
+   375→        setLoading(false)
+   376→        reportAdminError(err, onUnauthorized, 'Impossible de charger les codes promo.')
+   377→      })
+   378→  }, [onUnauthorized])
+   379→
+   380→  useEffect(() => {
+   381→    fetchPromos()
+   382→  }, [fetchPromos])
+   383→
+   384→  function openCreate() {
+   385→    setEditing(null)
+   386→    setDraft(EMPTY_PROMO)
+   387→    setDialogOpen(true)
+   388→  }
+   389→
+   390→  function openEdit(p: Promo) {
+   391→    setEditing(p)
+   392→    setDraft({
+   393→      code: p.code,
+   394→      type: p.type,
+   395→      value: String(p.value),
+   396→      minAmount: String(p.minAmount),
+   397→      maxUses: String(p.maxUses),
+   398→      expiresAt: p.expiresAt ? p.expiresAt.slice(0, 10) : '',
+   399→      active: p.active,
+   400→    })
+   401→    setDialogOpen(true)
+   402→  }
+   403→
+   404→  function handleSave() {
+   405→    if (!draft.code.trim()) {
+   406→      toast.error('Le code est requis.')
+   407→      return
+   408→    }
+   409→    const value = Number(draft.value)
+   410→    if (!draft.value || !Number.isFinite(value) || value <= 0) {
+   411→      toast.error('La valeur de la remise est requise.')
+   412→      return
+   413→    }
+   414→    if (draft.type === 'percent' && value > 100) {
+   415→      toast.error('Une remise en pourcentage ne peut pas dépasser 100 %.')
+   416→      return
+   417→    }
+   418→    const payload = {
+   419→      code: draft.code.trim().toUpperCase(),
+   420→      type: draft.type,
+   421→      value,
+   422→      minAmount: Number(draft.minAmount) || 0,
+   423→      maxUses: Number(draft.maxUses) || 0,
+   424→      expiresAt: draft.expiresAt ? new Date(draft.expiresAt).toISOString() : null,
+   425→      active: draft.active,
+   426→    }
+   427→    setSaving(true)
+   428→    const request = editing ? api.put(`/api/admin/promos/${editing.id}`, payload) : api.post('/api/admin/promos', payload)
+   429→    request
+   430→      .then(() => {
+   431→        toast.success(editing ? 'Code promo mis à jour.' : 'Code promo créé.')
+   432→        setDialogOpen(false)
+   433→        fetchPromos()
+   434→      })
+   435→      .catch((err: unknown) => reportAdminError(err, onUnauthorized, 'Enregistrement impossible.'))
+   436→      .finally(() => setSaving(false))
+   437→  }
+   438→
+   439→  function toggleActive(p: Promo, active: boolean) {
+   440→    api
+   441→      .put(`/api/admin/promos/${p.id}`, { active })
+   442→      .then(() => fetchPromos())
+   443→      .catch((err: unknown) => reportAdminError(err, onUnauthorized))
+   444→  }
+   445→
+   446→  function handleDelete() {
+   447→    if (!deleteTarget) return
+   448→    api
+   449→      .del(`/api/admin/promos/${deleteTarget.id}`)
+   450→      .then(() => {
+   451→        toast.success('Code promo supprimé.')
+   452→        setDeleteTarget(null)
+   453→        fetchPromos()
+   454→      })
+   455→      .catch((err: unknown) => reportAdminError(err, onUnauthorized))
+   456→  }
+   457→
+   458→  function discountLabel(p: Promo) {
+   459→    return p.type === 'fixed' ? `- ${formatXOF(p.value)}` : `- ${p.value} %`
+   460→  }
+   461→
+   462→  return (
+   463→    <div className="space-y-4">
+   464→      <div className="flex flex-wrap items-center justify-between gap-3">
+   465→        <h2 className="font-display text-xl font-bold">Codes promo</h2>
+   466→        <Button onClick={openCreate}>
+   467→          <Plus className="h-4 w-4" aria-hidden /> Nouveau code
+   468→        </Button>
+   469→      </div>
+   470→
+   471→      {loading ? (
+   472→        <LoadingState label="Chargement des codes promo…" />
+   473→      ) : promos.length === 0 ? (
+   474→        <EmptyState
+   475→          title="Aucun code promo"
+   476→          description="Créez des codes pour fidéliser vos clients ou lancer des offres saisonnières."
+   477→        />
+   478→      ) : (
+   479→        <div className="overflow-hidden rounded-lg border bg-card">
+   480→          <Table className="min-w-[720px]">
+   481→            <TableHeader>
+   482→              <TableRow>
+   483→                <TableHead className="pl-4">Code</TableHead>
+   484→                <TableHead>Réduction</TableHead>
+   485→                <TableHead>Minimum d&apos;achat</TableHead>
+   486→                <TableHead>Utilisations</TableHead>
+   487→                <TableHead>Active</TableHead>
+   488→                <TableHead>Expiration</TableHead>
+   489→                <TableHead className="pr-4 text-right">Actions</TableHead>
+   490→              </TableRow>
+   491→            </TableHeader>
+   492→            <TableBody>
+   493→              {promos.map((p) => (
+   494→                <TableRow key={p.id}>
+   495→                  <TableCell className="pl-4">
+   496→                    <Badge variant="outline" className="font-mono font-bold">
+   497→                      {p.code}
+   498→                    </Badge>
+   499→                  </TableCell>
+   500→                  <TableCell className="whitespace-nowrap text-sm font-semibold text-primary">{discountLabel(p)}</TableCell>
+   501→                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+   502→                    {p.minAmount > 0 ? formatXOF(p.minAmount) : 'Aucun'}
+   503→                  </TableCell>
+   504→                  <TableCell className="whitespace-nowrap text-sm">
+   505→                    {p.uses} {p.maxUses > 0 ? `/ ${p.maxUses}` : '(illimité)'}
+   506→                  </TableCell>
+   507→                  <TableCell>
+   508→                    <Switch checked={p.active} onCheckedChange={(v) => toggleActive(p, v)} aria-label={`Code actif : ${p.code}`} />
+   509→                  </TableCell>
+   510→                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+   511→                    {p.expiresAt ? formatDate(p.expiresAt) : '—'}
+   512→                  </TableCell>
+   513→                  <TableCell className="pr-4 text-right">
+   514→                    <div className="inline-flex justify-end gap-1">
+   515→                      <Button variant="ghost" size="icon" aria-label={`Modifier le code ${p.code}`} onClick={() => openEdit(p)}>
+   516→                        <Pencil className="h-4 w-4" aria-hidden />
+   517→                      </Button>
+   518→                      <Button variant="ghost" size="icon" aria-label={`Supprimer le code ${p.code}`} onClick={() => setDeleteTarget(p)}>
+   519→                        <Trash2 className="h-4 w-4 text-destructive" aria-hidden />
+   520→                      </Button>
+   521→                    </div>
+   522→                  </TableCell>
+   523→                </TableRow>
+   524→              ))}
+   525→            </TableBody>
+   526→          </Table>
+   527→        </div>
+   528→      )}
+   529→
+   530→      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+   531→        <DialogContent className="max-w-lg">
+   532→          <DialogHeader>
+   533→            <DialogTitle>{editing ? 'Modifier le code promo' : 'Nouveau code promo'}</DialogTitle>
+   534→            <DialogDescription>
+   535→              Le code est transformé en majuscules. Utilisations à 0 = illimité, expiration vide = sans limite de date.
+   536→            </DialogDescription>
+   537→          </DialogHeader>
+   538→          <div className="space-y-4">
+   539→            <div className="grid grid-cols-2 gap-4">
+   540→              <Field label="Code *">
+   541→                <Input
+   542→                  value={draft.code}
+   543→                  onChange={(e) => setDraft((d) => ({ ...d, code: e.target.value.toUpperCase() }))}
+   544→                  placeholder="BIENVENUE10"
+   545→                  className="font-mono uppercase"
+   546→                  aria-label="Code promo"
+   547→                />
+   548→              </Field>
+   549→              <Field label="Type de remise">
+   550→                <Select value={draft.type} onValueChange={(v) => setDraft((d) => ({ ...d, type: v }))}>
+   551→                  <SelectTrigger className="w-full" aria-label="Type de remise">
+   552→                    <SelectValue />
+   553→                  </SelectTrigger>
+   554→                  <SelectContent>
+   555→                    <SelectItem value="percent">Pourcentage (%)</SelectItem>
+   556→                    <SelectItem value="fixed">Montant fixe (FCFA)</SelectItem>
+   557→                  </SelectContent>
+   558→                </Select>
+   559→              </Field>
+   560→            </div>
+   561→            <div className="grid grid-cols-2 gap-4">
+   562→              <Field label={draft.type === 'percent' ? 'Valeur (%) *' : 'Valeur (FCFA) *'}>
+   563→                <Input type="number" min="0" value={draft.value} onChange={(e) => setDraft((d) => ({ ...d, value: e.target.value }))} />
+   564→              </Field>
+   565→              <Field label="Minimum d'achat (FCFA)">
+   566→                <Input type="number" min="0" value={draft.minAmount} onChange={(e) => setDraft((d) => ({ ...d, minAmount: e.target.value }))} />
+   567→              </Field>
+   568→            </div>
+   569→            <div className="grid grid-cols-2 gap-4">
+   570→              <Field label="Utilisations maximales" hint="0 = illimité">
+   571→                <Input type="number" min="0" value={draft.maxUses} onChange={(e) => setDraft((d) => ({ ...d, maxUses: e.target.value }))} />
+   572→              </Field>
+   573→              <Field label="Expiration">
+   574→                <Input type="date" value={draft.expiresAt} onChange={(e) => setDraft((d) => ({ ...d, expiresAt: e.target.value }))} aria-label="Date d'expiration" />
+   575→              </Field>
+   576→            </div>
+   577→            <label className="flex items-center gap-2 text-sm">
+   578→              <Switch checked={draft.active} onCheckedChange={(v) => setDraft((d) => ({ ...d, active: v }))} aria-label="Code actif" />
+   579→              Code actif
+   580→            </label>
+   581→          </div>
+   582→          <DialogFooter>
+   583→            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
+   584→              Annuler
+   585→            </Button>
+   586→            <Button onClick={handleSave} disabled={saving}>
+   587→              {saving ? 'Enregistrement…' : 'Enregistrer'}
+   588→            </Button>
+   589→          </DialogFooter>
+   590→        </DialogContent>
+   591→      </Dialog>
+   592→
+   593→      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
+   594→        <AlertDialogContent>
+   595→          <AlertDialogHeader>
+   596→            <AlertDialogTitle>Supprimer ce code promo ?</AlertDialogTitle>
+   597→            <AlertDialogDescription>
+   598→              Le code « {deleteTarget?.code} » ne pourra plus être utilisé dans le panier.
+   599→            </AlertDialogDescription>
+   600→          </AlertDialogHeader>
+   601→          <AlertDialogFooter>
+   602→            <AlertDialogCancel>Annuler</AlertDialogCancel>
+   603→            <AlertDialogAction onClick={handleDelete}>Supprimer</AlertDialogAction>
+   604→          </AlertDialogFooter>
+   605→        </AlertDialogContent>
+   606→      </AlertDialog>
+   607→    </div>
+   608→  )
+   609→}
+   610→
+   611→/* ========================= 7. AVIS & TÉMOIGNAGES ========================= */
+   612→
+   613→type AdminReview = {
+   614→  id: string
+   615→  productId: string | null
+   616→  productName: string
+   617→  name: string
+   618→  rating: number
+   619→  text: string
+   620→  approved: boolean
+   621→  createdAt: string
+   622→}
+   623→
+   624→type AdminTestimonial = {
+   625→  id: string
+   626→  name: string
+   627→  city: string
+   628→  rating: number
+   629→  text: string
+   630→  product: string
+   631→  approved: boolean
+   632→  featured: boolean
+   633→  createdAt: string
+   634→}
+   635→
+   636→type TestimonialDraft = { name: string; city: string; rating: string; text: string; product: string; approved: boolean; featured: boolean }
+   637→
+   638→const EMPTY_TESTIMONIAL: TestimonialDraft = { name: '', city: '', rating: '5', text: '', product: '', approved: true, featured: false }
+   639→
+   640→const RATING_LABELS: Record<string, string> = {
+   641→  '5': '5 — Excellent',
+   642→  '4': '4 — Très bien',
+   643→  '3': '3 — Bien',
+   644→  '2': '2 — Moyen',
+   645→  '1': '1 — À améliorer',
+   646→}
+   647→
+   648→export function AdminReviews({ onUnauthorized }: AdminSectionProps) {
+   649→  const [reviews, setReviews] = useState<AdminReview[]>([])
+   650→  const [reviewsLoading, setReviewsLoading] = useState(true)
+   651→  const [testimonials, setTestimonials] = useState<AdminTestimonial[]>([])
+   652→  const [testimonialsLoading, setTestimonialsLoading] = useState(true)
+   653→
+   654→  const [testimonialDialogOpen, setTestimonialDialogOpen] = useState(false)
+   655→  const [editingTestimonial, setEditingTestimonial] = useState<AdminTestimonial | null>(null)
+   656→  const [tDraft, setTDraft] = useState<TestimonialDraft>(EMPTY_TESTIMONIAL)
+   657→  const [tSaving, setTSaving] = useState(false)
+   658→  const [reviewDeleteTarget, setReviewDeleteTarget] = useState<AdminReview | null>(null)
+   659→  const [testimonialDeleteTarget, setTestimonialDeleteTarget] = useState<AdminTestimonial | null>(null)
+   660→
+   661→  const fetchReviews = useCallback(() => {
+   662→    api
+   663→      .get<{ reviews: AdminReview[] }>('/api/admin/reviews')
+   664→      .then((d) => {
+   665→        setReviews(d.reviews)
+   666→        setReviewsLoading(false)
+   667→      })
+   668→      .catch((err: unknown) => {
+   669→        setReviewsLoading(false)
+   670→        reportAdminError(err, onUnauthorized, 'Impossible de charger les avis.')
+   671→      })
+   672→  }, [onUnauthorized])
+   673→
+   674→  const fetchTestimonials = useCallback(() => {
+   675→    api
+   676→      .get<{ testimonials: AdminTestimonial[] }>('/api/admin/testimonials')
+   677→      .then((d) => {
+   678→        setTestimonials(d.testimonials)
+   679→        setTestimonialsLoading(false)
+   680→      })
+   681→      .catch((err: unknown) => {
+   682→        setTestimonialsLoading(false)
+   683→        reportAdminError(err, onUnauthorized, 'Impossible de charger les témoignages.')
+   684→      })
+   685→  }, [onUnauthorized])
+   686→
+   687→  useEffect(() => {
+   688→    fetchReviews()
+   689→    fetchTestimonials()
+   690→  }, [fetchReviews, fetchTestimonials])
+   691→
+   692→  function setReviewApproved(r: AdminReview, approved: boolean) {
+   693→    api
+   694→      .put(`/api/admin/reviews/${r.id}`, { approved })
+   695→      .then(() => {
+   696→        toast.success(approved ? 'Avis approuvé : il est désormais visible sur la fiche produit.' : 'Avis masqué de la boutique.')
+   697→        fetchReviews()
+   698→      })
+   699→      .catch((err: unknown) => reportAdminError(err, onUnauthorized))
+   700→  }
+   701→
+   702→  function handleDeleteReview() {
+   703→    if (!reviewDeleteTarget) return
+   704→    api
+   705→      .del(`/api/admin/reviews/${reviewDeleteTarget.id}`)
+   706→      .then(() => {
+   707→        toast.success('Avis supprimé.')
+   708→        setReviewDeleteTarget(null)
+   709→        fetchReviews()
+   710→      })
+   711→      .catch((err: unknown) => reportAdminError(err, onUnauthorized))
+   712→  }
+   713→
+   714→  function setTestimonialFlag(t: AdminTestimonial, patch: { approved?: boolean; featured?: boolean }) {
+   715→    api
+   716→      .put(`/api/admin/testimonials/${t.id}`, patch)
+   717→      .then(() => fetchTestimonials())
+   718→      .catch((err: unknown) => reportAdminError(err, onUnauthorized))
+   719→  }
+   720→
+   721→  function openTestimonialCreate() {
+   722→    setEditingTestimonial(null)
+   723→    setTDraft(EMPTY_TESTIMONIAL)
+   724→    setTestimonialDialogOpen(true)
+   725→  }
+   726→
+   727→  function openTestimonialEdit(t: AdminTestimonial) {
+   728→    setEditingTestimonial(t)
+   729→    setTDraft({ name: t.name, city: t.city, rating: String(t.rating), text: t.text, product: t.product, approved: t.approved, featured: t.featured })
+   730→    setTestimonialDialogOpen(true)
+   731→  }
+   732→
+   733→  function handleSaveTestimonial() {
+   734→    if (!tDraft.name.trim() || !tDraft.text.trim()) {
+   735→      toast.error('Le nom et le texte du témoignage sont requis.')
+   736→      return
+   737→    }
+   738→    const payload = {
+   739→      name: tDraft.name.trim(),
+   740→      city: tDraft.city.trim(),
+   741→      rating: Number(tDraft.rating) || 5,
+   742→      text: tDraft.text,
+   743→      product: tDraft.product.trim(),
+   744→      approved: tDraft.approved,
+   745→      featured: tDraft.featured,
+   746→    }
+   747→    setTSaving(true)
+   748→    const request = editingTestimonial
+   749→      ? api.put(`/api/admin/testimonials/${editingTestimonial.id}`, payload)
+   750→      : api.post('/api/admin/testimonials', payload)
+   751→    request
+   752→      .then(() => {
+   753→        toast.success(editingTestimonial ? 'Témoignage mis à jour.' : 'Témoignage ajouté.')
+   754→        setTestimonialDialogOpen(false)
+   755→        fetchTestimonials()
+   756→      })
+   757→      .catch((err: unknown) => reportAdminError(err, onUnauthorized, 'Enregistrement impossible.'))
+   758→      .finally(() => setTSaving(false))
+   759→  }
+   760→
+   761→  function handleDeleteTestimonial() {
+   762→    if (!testimonialDeleteTarget) return
+   763→    api
+   764→      .del(`/api/admin/testimonials/${testimonialDeleteTarget.id}`)
+   765→      .then(() => {
+   766→        toast.success('Témoignage supprimé.')
+   767→        setTestimonialDeleteTarget(null)
+   768→        fetchTestimonials()
+   769→      })
+   770→      .catch((err: unknown) => reportAdminError(err, onUnauthorized))
+   771→  }
+   772→
+   773→  return (
+   774→    <div className="space-y-8">
+   775→      {/* -------- Avis produits -------- */}
+   776→      <section className="space-y-4">
+   777→        <h2 className="font-display text-xl font-bold">Avis produits</h2>
+   778→        {reviewsLoading ? (
+   779→          <LoadingState label="Chargement des avis…" />
+   780→        ) : reviews.length === 0 ? (
+   781→          <EmptyState title="Aucun avis produit" description="Les avis laissés par les clients apparaîtront ici pour validation." />
+   782→        ) : (
+   783→          <div className="overflow-hidden rounded-lg border bg-card">
+   784→            <Table className="min-w-[760px]">
+   785→              <TableHeader>
+   786→                <TableRow>
+   787→                  <TableHead className="pl-4">Produit</TableHead>
+   788→                  <TableHead>Auteur</TableHead>
+   789→                  <TableHead>Note</TableHead>
+   790→                  <TableHead>Avis</TableHead>
+   791→                  <TableHead>Statut</TableHead>
+   792→                  <TableHead className="pr-4 text-right">Actions</TableHead>
+   793→                </TableRow>
+   794→              </TableHeader>
+   795→              <TableBody>
+   796→                {reviews.map((r) => (
+   797→                  <TableRow key={r.id}>
+   798→                    <TableCell className="pl-4">
+   799→                      <span className="block max-w-[180px] truncate text-sm font-medium">{r.productName}</span>
+   800→                      <span className="text-xs text-muted-foreground">{formatDate(r.createdAt)}</span>
+   801→                    </TableCell>
+   802→                    <TableCell className="text-sm">{r.name}</TableCell>
+   803→                    <TableCell>
+   804→                      <Stars rating={r.rating} />
+   805→                    </TableCell>
+   806→                    <TableCell>
+   807→                      <p className="max-w-[280px] text-sm text-muted-foreground">{r.text}</p>
+   808→                    </TableCell>
+   809→                    <TableCell>
+   810→                      {r.approved ? (
+   811→                        <Badge className="border-emerald-300 bg-emerald-100 text-emerald-800" variant="outline">
+   812→                          Approuvé
+   813→                        </Badge>
+   814→                      ) : (
+   815→                        <Badge variant="outline" className="border-amber-300 bg-amber-100 text-amber-800">
+   816→                          En attente
+   817→                        </Badge>
+   818→                      )}
+   819→                    </TableCell>
+   820→                    <TableCell className="pr-4 text-right">
+   821→                      <div className="inline-flex justify-end gap-1">
+   822→                        {r.approved ? (
+   823→                          <Button
+   824→                            variant="ghost"
+   825→                            size="sm"
+   826→                            onClick={() => setReviewApproved(r, false)}
+   827→                            aria-label={`Rejeter l'avis de ${r.name}`}
+   828→                          >
+   829→                            <X className="h-4 w-4" aria-hidden /> Rejeter
+   830→                          </Button>
+   831→                        ) : (
+   832→                          <Button
+   833→                            variant="ghost"
+   834→                            size="sm"
+   835→                            onClick={() => setReviewApproved(r, true)}
+   836→                            aria-label={`Approuver l'avis de ${r.name}`}
+   837→                          >
+   838→                            <Check className="h-4 w-4 text-emerald-700" aria-hidden /> Approuver
+   839→                          </Button>
+   840→                        )}
+   841→                        <Button
+   842→                          variant="ghost"
+   843→                          size="icon"
+   844→                          aria-label={`Supprimer l'avis de ${r.name}`}
+   845→                          onClick={() => setReviewDeleteTarget(r)}
+   846→                        >
+   847→                          <Trash2 className="h-4 w-4 text-destructive" aria-hidden />
+   848→                        </Button>
+   849→                      </div>
+   850→                    </TableCell>
+   851→                  </TableRow>
+   852→                ))}
+   853→              </TableBody>
+   854→            </Table>
+   855→          </div>
+   856→        )}
+   857→      </section>
+   858→
+   859→      {/* -------- Témoignages -------- */}
+   860→      <section className="space-y-4">
+   861→        <div className="flex flex-wrap items-center justify-between gap-3">
+   862→          <h2 className="font-display text-xl font-bold">Témoignages</h2>
+   863→          <Button onClick={openTestimonialCreate}>
+   864→            <Plus className="h-4 w-4" aria-hidden /> Ajouter un témoignage
+   865→          </Button>
+   866→        </div>
+   867→        {testimonialsLoading ? (
+   868→          <LoadingState label="Chargement des témoignages…" />
+   869→        ) : testimonials.length === 0 ? (
+   870→          <EmptyState
+   871→            title="Aucun témoignage"
+   872→            description="Ajoutez les retours de vos clients pour rassurer les visiteurs du site."
+   873→          />
+   874→        ) : (
+   875→          <div className="grid gap-4 md:grid-cols-2">
+   876→            {testimonials.map((t) => (
+   877→              <Card key={t.id}>
+   878→                <CardContent className="space-y-3 p-4">
+   879→                  <div className="flex items-start justify-between gap-2">
+   880→                    <div>
+   881→                      <p className="font-semibold">
+   882→                        {t.name}
+   883→                        {t.city ? <span className="font-normal text-muted-foreground"> — {t.city}</span> : null}
+   884→                      </p>
+   885→                      <Stars rating={t.rating} className="mt-0.5" />
+   886→                    </div>
+   887→                    {t.featured ? (
+   888→                      <Badge className="border-amber-300 bg-amber-100 text-amber-800" variant="outline">
+   889→                        À la une
+   890→                      </Badge>
+   891→                    ) : null}
+   892→                  </div>
+   893→                  <p className="text-sm leading-relaxed text-foreground/90">{t.text}</p>
+   894→                  {t.product ? <p className="text-xs text-muted-foreground">À propos de : {t.product}</p> : null}
+   895→                  <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+   896→                    <div className="flex flex-wrap gap-4">
+   897→                      <label className="flex items-center gap-2 text-xs">
+   898→                        <Switch
+   899→                          checked={t.approved}
+   900→                          onCheckedChange={(v) => setTestimonialFlag(t, { approved: v })}
+   901→                          aria-label={`Témoignage approuvé : ${t.name}`}
+   902→                        />
+   903→                        Approuvé
+   904→                      </label>
+   905→                      <label className="flex items-center gap-2 text-xs">
+   906→                        <Switch
+   907→                          checked={t.featured}
+   908→                          onCheckedChange={(v) => setTestimonialFlag(t, { featured: v })}
+   909→                          aria-label={`Témoignage à la une : ${t.name}`}
+   910→                        />
+   911→                        À la une
+   912→                      </label>
+   913→                    </div>
+   914→                    <div className="flex gap-1">
+   915→                      <Button variant="ghost" size="icon" aria-label={`Modifier le témoignage de ${t.name}`} onClick={() => openTestimonialEdit(t)}>
+   916→                        <Pencil className="h-4 w-4" aria-hidden />
+   917→                      </Button>
+   918→                      <Button variant="ghost" size="icon" aria-label={`Supprimer le témoignage de ${t.name}`} onClick={() => setTestimonialDeleteTarget(t)}>
+   919→                        <Trash2 className="h-4 w-4 text-destructive" aria-hidden />
+   920→                      </Button>
+   921→                    </div>
+   922→                  </div>
+   923→                </CardContent>
+   924→              </Card>
+   925→            ))}
+   926→          </div>
+   927→        )}
+   928→      </section>
+   929→
+   930→      {/* Dialogue témoignage */}
+   931→      <Dialog open={testimonialDialogOpen} onOpenChange={setTestimonialDialogOpen}>
+   932→        <DialogContent className="max-w-lg">
+   933→          <DialogHeader>
+   934→            <DialogTitle>{editingTestimonial ? 'Modifier le témoignage' : 'Nouveau témoignage'}</DialogTitle>
+   935→            <DialogDescription>
+   936→              Les témoignages approuvés s&apos;affichent sur la page d&apos;accueil de la boutique.
+   937→            </DialogDescription>
+   938→          </DialogHeader>
+   939→          <div className="space-y-4">
+   940→            <div className="grid grid-cols-2 gap-4">
+   941→              <Field label="Nom *">
+   942→                <Input value={tDraft.name} onChange={(e) => setTDraft((d) => ({ ...d, name: e.target.value }))} placeholder="Ex : Awa D." />
+   943→              </Field>
+   944→              <Field label="Ville">
+   945→                <Input value={tDraft.city} onChange={(e) => setTDraft((d) => ({ ...d, city: e.target.value }))} placeholder="Ex : Cotonou" />
+   946→              </Field>
+   947→            </div>
+   948→            <Field label="Note">
+   949→              <Select value={tDraft.rating} onValueChange={(v) => setTDraft((d) => ({ ...d, rating: v }))}>
+   950→                <SelectTrigger className="w-full" aria-label="Note du témoignage">
+   951→                  <SelectValue />
+   952→                </SelectTrigger>
+   953→                <SelectContent>
+   954→                  {['5', '4', '3', '2', '1'].map((k) => (
+   955→                    <SelectItem key={k} value={k}>
+   956→                      {RATING_LABELS[k]}
+   957→                    </SelectItem>
+   958→                  ))}
+   959→                </SelectContent>
+   960→              </Select>
+   961→            </Field>
+   962→            <Field label="Témoignage *">
+   963→              <Textarea
+   964→                rows={4}
+   965→                value={tDraft.text}
+   966→                onChange={(e) => setTDraft((d) => ({ ...d, text: e.target.value }))}
+   967→                placeholder="Le colis est arrivé magnifiquement emballé, la gravure est superbe…"
+   968→              />
+   969→            </Field>
+   970→            <Field label="Produit concerné">
+   971→              <Input value={tDraft.product} onChange={(e) => setTDraft((d) => ({ ...d, product: e.target.value }))} placeholder="Ex : Bracelet cuir gravé" />
+   972→            </Field>
+   973→            <div className="flex gap-6">
+   974→              <label className="flex items-center gap-2 text-sm">
+   975→                <Switch checked={tDraft.approved} onCheckedChange={(v) => setTDraft((d) => ({ ...d, approved: v }))} aria-label="Témoignage approuvé" />
+   976→                Approuvé (visible)
+   977→              </label>
+   978→              <label className="flex items-center gap-2 text-sm">
+   979→                <Switch checked={tDraft.featured} onCheckedChange={(v) => setTDraft((d) => ({ ...d, featured: v }))} aria-label="Témoignage à la une" />
+   980→                À la une
+   981→              </label>
+   982→            </div>
+   983→          </div>
+   984→          <DialogFooter>
+   985→            <Button variant="outline" onClick={() => setTestimonialDialogOpen(false)} disabled={tSaving}>
+   986→              Annuler
+   987→            </Button>
+   988→            <Button onClick={handleSaveTestimonial} disabled={tSaving}>
+   989→              {tSaving ? 'Enregistrement…' : 'Enregistrer'}
+   990→            </Button>
+   991→          </DialogFooter>
+   992→        </DialogContent>
+   993→      </Dialog>
+   994→
+   995→      <AlertDialog open={reviewDeleteTarget !== null} onOpenChange={(open) => { if (!open) setReviewDeleteTarget(null) }}>
+   996→        <AlertDialogContent>
+   997→          <AlertDialogHeader>
+   998→            <AlertDialogTitle>Supprimer cet avis ?</AlertDialogTitle>
+   999→            <AlertDialogDescription>
+  1000→              L&apos;avis de « {reviewDeleteTarget?.name} » sera définitivement supprimé.
+  1001→            </AlertDialogDescription>
+  1002→          </AlertDialogHeader>
+  1003→          <AlertDialogFooter>
+  1004→            <AlertDialogCancel>Annuler</AlertDialogCancel>
+  1005→            <AlertDialogAction onClick={handleDeleteReview}>Supprimer</AlertDialogAction>
+  1006→          </AlertDialogFooter>
+  1007→        </AlertDialogContent>
+  1008→      </AlertDialog>
+  1009→
+  1010→      <AlertDialog open={testimonialDeleteTarget !== null} onOpenChange={(open) => { if (!open) setTestimonialDeleteTarget(null) }}>
+  1011→        <AlertDialogContent>
+  1012→          <AlertDialogHeader>
+  1013→            <AlertDialogTitle>Supprimer ce témoignage ?</AlertDialogTitle>
+  1014→            <AlertDialogDescription>
+  1015→              Le témoignage de « {testimonialDeleteTarget?.name} » sera définitivement supprimé.
+  1016→            </AlertDialogDescription>
+  1017→          </AlertDialogHeader>
+  1018→          <AlertDialogFooter>
+  1019→            <AlertDialogCancel>Annuler</AlertDialogCancel>
+  1020→            <AlertDialogAction onClick={handleDeleteTestimonial}>Supprimer</AlertDialogAction>
+  1021→          </AlertDialogFooter>
+  1022→        </AlertDialogContent>
+  1023→      </AlertDialog>
+  1024→    </div>
+  1025→  )
+  1026→}
+  1027→
+  1028→/* ============================== 8. NEWSLETTER ============================== */
+  1029→
+  1030→type Subscriber = { id: string; email: string; createdAt: string }
+  1031→
+  1032→export function AdminNewsletter({ onUnauthorized }: AdminSectionProps) {
+  1033→  const [subscribers, setSubscribers] = useState<Subscriber[]>([])
+  1034→  const [loading, setLoading] = useState(true)
+  1035→
+  1036→  const fetchSubscribers = useCallback(() => {
+  1037→    api
+  1038→      .get<{ subscribers: Subscriber[] }>('/api/admin/newsletter')
+  1039→      .then((d) => {
+  1040→        setSubscribers(d.subscribers)
+  1041→        setLoading(false)
+  1042→      })
+  1043→      .catch((err: unknown) => {
+  1044→        setLoading(false)
+  1045→        reportAdminError(err, onUnauthorized, 'Impossible de charger les inscrits.')
+  1046→      })
+  1047→  }, [onUnauthorized])
+  1048→
+  1049→  useEffect(() => {
+  1050→    fetchSubscribers()
+  1051→  }, [fetchSubscribers])
+  1052→
+  1053→  function copyAllEmails() {
+  1054→    if (subscribers.length === 0) return
+  1055→    const emails = subscribers.map((s) => s.email).join(', ')
+  1056→    navigator.clipboard
+  1057→      .writeText(emails)
+  1058→      .then(() => toast.success(`${subscribers.length} adresse(s) e-mail copiée(s) dans le presse-papiers.`))
+  1059→      .catch(() => toast.error('Copie impossible dans ce navigateur.'))
+  1060→  }
+  1061→
+  1062→  return (
+  1063→    <div className="space-y-4">
+  1064→      <div className="flex flex-wrap items-center justify-between gap-3">
+  1065→        <h2 className="font-display text-xl font-bold">
+  1066→          Newsletter <span className="text-base font-normal text-muted-foreground">({subscribers.length} inscrit(s))</span>
+  1067→        </h2>
+  1068→        <Button variant="secondary" onClick={copyAllEmails} disabled={subscribers.length === 0}>
+  1069→          <Copy className="h-4 w-4" aria-hidden /> Copier tous les e-mails
+  1070→        </Button>
+  1071→      </div>
+  1072→
+  1073→      {loading ? (
+  1074→        <LoadingState label="Chargement des inscrits…" />
+  1075→      ) : subscribers.length === 0 ? (
+  1076→        <EmptyState
+  1077→          title="Aucun inscrit"
+  1078→          description="Les visiteurs qui s'inscrivent depuis le pied de page du site apparaîtront ici."
+  1079→        />
+  1080→      ) : (
+  1081→        <div className="overflow-hidden rounded-lg border bg-card">
+  1082→          <Table className="min-w-[420px]">
+  1083→            <TableHeader>
+  1084→              <TableRow>
+  1085→                <TableHead className="pl-4">E-mail</TableHead>
+  1086→                <TableHead className="pr-4">Inscrit le</TableHead>
+  1087→              </TableRow>
+  1088→            </TableHeader>
+  1089→            <TableBody>
+  1090→              {subscribers.map((s) => (
+  1091→                <TableRow key={s.id}>
+  1092→                  <TableCell className="pl-4">
+  1093→                    <span className="inline-flex items-center gap-2 text-sm">
+  1094→                      <Mail className="h-3.5 w-3.5 text-muted-foreground" aria-hidden /> {s.email}
+  1095→                    </span>
+  1096→                  </TableCell>
+  1097→                  <TableCell className="pr-4 text-sm text-muted-foreground">{formatDate(s.createdAt)}</TableCell>
+  1098→                </TableRow>
+  1099→              ))}
+  1100→            </TableBody>
+  1101→          </Table>
+  1102→        </div>
+  1103→      )}
+  1104→    </div>
+  1105→  )
+  1106→}
+  1107→
+  1108→/* ============================== 9. RÉGLAGES ============================== */
+  1109→
+  1110→type PasswordForm = { current: string; next: string; confirm: string }
+  1111→
+  1112→const EMPTY_PASSWORD: PasswordForm = { current: '', next: '', confirm: '' }
+  1113→
+  1114→const SETTING_DEFAULTS: Record<string, string> = {
+  1115→  facebookUrl: '',
+  1116→  instagramUrl: '',
+  1117→  whatsappNumber: '',
+  1118→  contactEmail: '',
+  1119→  contactPhone: '',
+  1120→  shopAddress: '',
+  1121→  announcement: '',
+  1122→  mobileMoneyInfo: '',
+  1123→  bankTransferInfo: '',
+  1124→  codEnabled: 'false',
+  1125→  cardsEnabled: 'false',
+  1126→  freeShippingThreshold: '0',
+  1127→  freeShippingCountry: '',
+  1128→  demoData: 'false',
+  1129→}
+  1130→
+  1131→function SettingsCard({ title, description, icon, children }: { title: string; description?: string; icon: ReactNode; children: ReactNode }) {
+  1132→  return (
+  1133→    <Card>
+  1134→      <CardContent className="space-y-4 p-5">
+  1135→        <div className="flex items-start gap-3">
+  1136→          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+  1137→            {icon}
+  1138→          </span>
+  1139→          <div>
+  1140→            <h2 className="font-display text-lg font-bold">{title}</h2>
+  1141→            {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+  1142→          </div>
+  1143→        </div>
+  1144→        {children}
+  1145→      </CardContent>
+  1146→    </Card>
+  1147→  )
+  1148→}
+  1149→
+  1150→export function AdminSettings({ onUnauthorized }: AdminSectionProps) {
+  1151→  const [form, setForm] = useState<Record<string, string>>(SETTING_DEFAULTS)
+  1152→  const [loading, setLoading] = useState(true)
+  1153→  const [saving, setSaving] = useState(false)
+  1154→  const [pwd, setPwd] = useState<PasswordForm>(EMPTY_PASSWORD)
+  1155→  const [pwdSaving, setPwdSaving] = useState(false)
+  1156→
+  1157→  const fetchSettings = useCallback(() => {
+  1158→    api
+  1159→      .get<{ settings: Record<string, string> }>('/api/admin/settings')
+  1160→      .then((d) => {
+  1161→        setForm((f) => ({ ...f, ...d.settings }))
+  1162→        setLoading(false)
+  1163→      })
+  1164→      .catch((err: unknown) => {
+  1165→        setLoading(false)
+  1166→        reportAdminError(err, onUnauthorized, 'Impossible de charger les réglages.')
+  1167→      })
+  1168→  }, [onUnauthorized])
+  1169→
+  1170→  useEffect(() => {
+  1171→    fetchSettings()
+  1172→  }, [fetchSettings])
+  1173→
+  1174→  function set(key: string, value: string) {
+  1175→    setForm((f) => ({ ...f, [key]: value }))
+  1176→  }
+  1177→
+  1178→  function handleSave() {
+  1179→    setSaving(true)
+  1180→    api
+  1181→      .put<{ ok: boolean; message: string }>('/api/admin/settings', form)
+  1182→      .then((res) => {
+  1183→        toast.success(res.message || 'Réglages enregistrés.')
+  1184→        fetchSettings()
+  1185→      })
+  1186→      .catch((err: unknown) => reportAdminError(err, onUnauthorized, 'Enregistrement impossible.'))
+  1187→      .finally(() => setSaving(false))
+  1188→  }
+  1189→
+  1190→  function handleChangePassword() {
+  1191→    if (!pwd.current || !pwd.next) {
+  1192→      toast.error('Veuillez saisir le mot de passe actuel et le nouveau mot de passe.')
+  1193→      return
+  1194→    }
+  1195→    if (pwd.next.length < 8) {
+  1196→      toast.error('Le nouveau mot de passe doit contenir au moins 8 caractères.')
+  1197→      return
+  1198→    }
+  1199→    if (pwd.next !== pwd.confirm) {
+  1200→      toast.error('La confirmation ne correspond pas au nouveau mot de passe.')
+  1201→      return
+  1202→    }
+  1203→    setPwdSaving(true)
+  1204→    api
+  1205→      .post<{ ok: boolean; message: string }>('/api/admin/password', { currentPassword: pwd.current, newPassword: pwd.next })
+  1206→      .then((res) => {
+  1207→        toast.success(res.message || 'Mot de passe mis à jour.')
+  1208→        setPwd(EMPTY_PASSWORD)
+  1209→      })
+  1210→      .catch((err: unknown) => reportAdminError(err, onUnauthorized))
+  1211→      .finally(() => setPwdSaving(false))
+  1212→  }
+  1213→
+  1214→  if (loading) {
+  1215→    return <LoadingState label="Chargement des réglages…" />
+  1216→  }
+  1217→
+  1218→  return (
+  1219→    <div className="space-y-4">
+  1220→      <SettingsCard title="Identité et contact" description="Informations affichées sur le site public." icon={<Store className="h-5 w-5" aria-hidden />}>
+  1221→        <div className="grid gap-4 sm:grid-cols-2">
+  1222→          <Field label="Adresse de l'atelier">
+  1223→            <Input value={form.shopAddress} onChange={(e) => set('shopAddress', e.target.value)} placeholder="Ex : Cotonou, Bénin" />
+  1224→          </Field>
+  1225→          <Field label="E-mail de contact">
+  1226→            <Input value={form.contactEmail} onChange={(e) => set('contactEmail', e.target.value)} placeholder="contact@alixco-luxe.com" />
+  1227→          </Field>
+  1228→          <Field label="Téléphone de contact">
+  1229→            <Input value={form.contactPhone} onChange={(e) => set('contactPhone', e.target.value)} placeholder="+229 01 00 00 00 00" />
+  1230→          </Field>
+  1231→          <Field label="Bandeau d'annonce" hint="Affiché en haut du site. Laisser vide pour le masquer.">
+  1232→            <Input value={form.announcement} onChange={(e) => set('announcement', e.target.value)} placeholder="Ex : Livraison offerte dès 50 000 FCFA" />
+  1233→          </Field>
+  1234→        </div>
+  1235→      </SettingsCard>
+  1236→
+  1237→      <SettingsCard title="Réseaux sociaux et WhatsApp" description="Liens affichés dans le pied de page et boutons flottants." icon={<Globe className="h-5 w-5" aria-hidden />}>
+  1238→        <div className="grid gap-4 sm:grid-cols-2">
+  1239→          <Field label="Page Facebook">
+  1240→            <Input value={form.facebookUrl} onChange={(e) => set('facebookUrl', e.target.value)} placeholder="https://facebook.com/…" />
+  1241→          </Field>
+  1242→          <Field label="Profil Instagram">
+  1243→            <Input value={form.instagramUrl} onChange={(e) => set('instagramUrl', e.target.value)} placeholder="https://instagram.com/…" />
+  1244→          </Field>
+  1245→        </div>
+  1246→        <Field
+  1247→          label="Numéro WhatsApp"
+  1248→          hint="Numéro international sans + ni espaces, ex : 22900000000. Laisser vide masque les boutons WhatsApp du site."
+  1249→        >
+  1250→          <Input value={form.whatsappNumber} onChange={(e) => set('whatsappNumber', e.target.value)} placeholder="22900000000" />
+  1251→        </Field>
+  1252→      </SettingsCard>
+  1253→
+  1254→      <SettingsCard title="Paiement" description="Instructions affichées à l'étape paiement du tunnel de commande." icon={<Wallet className="h-5 w-5" aria-hidden />}>
+  1255→        <div className="grid gap-4 sm:grid-cols-2">
+  1256→          <Field label="Instructions Mobile Money">
+  1257→            <Textarea
+  1258→              rows={3}
+  1259→              value={form.mobileMoneyInfo}
+  1260→              onChange={(e) => set('mobileMoneyInfo', e.target.value)}
+  1261→              placeholder="Numéros MTN MoMo / Moov Money, nom du bénéficiaire…"
+  1262→            />
+  1263→          </Field>
+  1264→          <Field label="Instructions virement bancaire">
+  1265→            <Textarea
+  1266→              rows={3}
+  1267→              value={form.bankTransferInfo}
+  1268→              onChange={(e) => set('bankTransferInfo', e.target.value)}
+  1269→              placeholder="IBAN, banque, nom du compte…"
+  1270→            />
+  1271→          </Field>
+  1272→        </div>
+  1273→        <div className="flex flex-wrap gap-6">
+  1274→          <label className="flex items-center gap-2 text-sm">
+  1275→            <Switch checked={form.codEnabled === 'true'} onCheckedChange={(v) => set('codEnabled', v ? 'true' : 'false')} aria-label="Paiement à la livraison" />
+  1276→            Paiement à la livraison
+  1277→          </label>
+  1278→          <label className="flex items-center gap-2 text-sm">
+  1279→            <Switch checked={form.cardsEnabled === 'true'} onCheckedChange={(v) => set('cardsEnabled', v ? 'true' : 'false')} aria-label="Paiement par carte bancaire" />
+  1280→            Carte bancaire
+  1281→          </label>
+  1282→        </div>
+  1283→      </SettingsCard>
+  1284→
+  1285→      <SettingsCard title="Livraison offerte" description="Seuil de panier à partir duquel la livraison est offerte." icon={<Truck className="h-5 w-5" aria-hidden />}>
+  1286→        <div className="grid gap-4 sm:grid-cols-2">
+  1287→          <Field label="Seuil (FCFA)" hint="0 = livraison offerte désactivée.">
+  1288→            <Input
+  1289→              type="number"
+  1290→              min="0"
+  1291→              value={form.freeShippingThreshold}
+  1292→              onChange={(e) => set('freeShippingThreshold', e.target.value)}
+  1293→              placeholder="Ex : 50000"
+  1294→            />
+  1295→          </Field>
+  1296→          <Field label="Pays concerné" hint="Vide = tous les pays desservis.">
+  1297→            <Input
+  1298→              list="countries-settings"
+  1299→              value={form.freeShippingCountry}
+  1300→              onChange={(e) => set('freeShippingCountry', e.target.value)}
+  1301→              placeholder="Ex : Bénin"
+  1302→              aria-label="Pays de la livraison offerte"
+  1303→            />
+  1304→            <datalist id="countries-settings">
+  1305→              {COUNTRIES.map((c) => (
+  1306→                <option key={c} value={c} />
+  1307→              ))}
+  1308→            </datalist>
+  1309→          </Field>
+  1310→        </div>
+  1311→      </SettingsCard>
+  1312→
+  1313→      <SettingsCard title="Données de démonstration" description="Contenu d'exemple fourni au démarrage de la boutique." icon={<Database className="h-5 w-5" aria-hidden />}>
+  1314→        <label className="flex items-center gap-2 text-sm">
+  1315→          <Switch checked={form.demoData === 'true'} onCheckedChange={(v) => set('demoData', v ? 'true' : 'false')} aria-label="Données de démonstration" />
+  1316→          Données de démonstration actives
+  1317→        </label>
+  1318→        <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+  1319→          Attention : remplacez les produits de démonstration par vos vraies créations dans l&apos;onglet Produits avant
+  1320→          le lancement.
+  1321→        </p>
+  1322→      </SettingsCard>
+  1323→
+  1324→      <SettingsCard title="Sécurité" description="Mot de passe de connexion à cet espace d'administration." icon={<Lock className="h-5 w-5" aria-hidden />}>
+  1325→        <div className="grid gap-4 sm:grid-cols-3">
+  1326→          <Field label="Mot de passe actuel">
+  1327→            <Input type="password" value={pwd.current} onChange={(e) => setPwd((p) => ({ ...p, current: e.target.value }))} autoComplete="current-password" />
+  1328→          </Field>
+  1329→          <Field label="Nouveau mot de passe" hint="8 caractères minimum.">
+  1330→            <Input type="password" value={pwd.next} onChange={(e) => setPwd((p) => ({ ...p, next: e.target.value }))} autoComplete="new-password" />
+  1331→          </Field>
+  1332→          <Field label="Confirmation">
+  1333→            <Input type="password" value={pwd.confirm} onChange={(e) => setPwd((p) => ({ ...p, confirm: e.target.value }))} autoComplete="new-password" />
+  1334→          </Field>
+  1335→        </div>
+  1336→        <div>
+  1337→          <Button variant="secondary" onClick={handleChangePassword} disabled={pwdSaving}>
+  1338→            {pwdSaving ? 'Modification…' : 'Changer le mot de passe'}
+  1339→          </Button>
+  1340→        </div>
+  1341→      </SettingsCard>
+  1342→
+  1343→      <div className="sticky bottom-4 flex justify-end">
+  1344→        <Button onClick={handleSave} disabled={saving} className="shadow-lg">
+  1345→          {saving ? (
+  1346→            'Enregistrement…'
+  1347→          ) : (
+  1348→            <>
+  1349→              <Save className="h-4 w-4" aria-hidden /> Enregistrer les réglages
+  1350→            </>
+  1351→          )}
+  1352→        </Button>
+  1353→      </div>
+  1354→    </div>
+  1355→  )
+  1356→}
+  1357→

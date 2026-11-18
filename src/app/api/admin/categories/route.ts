@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAdmin } from '@/lib/admin-guard'
+import { requireAdminSection } from '@/lib/admin-guard'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,7 +9,7 @@ const slugify = (s: string) =>
     .replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 
 export async function GET() {
-  const denied = await requireAdmin()
+  const denied = await requireAdminSection('categories')
   if (denied) return denied
   const categories = await db.category.findMany({
     orderBy: { order: 'asc' },
@@ -24,7 +24,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const denied = await requireAdmin()
+  const denied = await requireAdminSection('categories')
   if (denied) return denied
   const body = await req.json().catch(() => null)
   if (!body?.name) return NextResponse.json({ error: 'Nom requis.' }, { status: 400 })

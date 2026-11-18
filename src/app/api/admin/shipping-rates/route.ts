@@ -1,18 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAdmin } from '@/lib/admin-guard'
+import { requireAdminSection } from '@/lib/admin-guard'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const denied = await requireAdmin()
+  const denied = await requireAdminSection('settings')
   if (denied) return denied
   const rates = await db.shippingRate.findMany({ orderBy: [{ country: 'asc' }, { price: 'asc' }] })
   return NextResponse.json({ rates })
 }
 
 export async function POST(req: NextRequest) {
-  const denied = await requireAdmin()
+  const denied = await requireAdminSection('settings')
   if (denied) return denied
   const body = await req.json().catch(() => null)
   if (!body?.country) return NextResponse.json({ error: 'Pays requis.' }, { status: 400 })

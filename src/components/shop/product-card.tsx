@@ -7,10 +7,12 @@ import { formatXOF } from '@/lib/format'
 import { AVAILABILITY } from '@/lib/constants'
 import type { Product } from '@/lib/types'
 import { useFavorites } from '@/lib/store'
+import { useI18n } from '@/lib/i18n'
 import { Heart } from 'lucide-react'
 
 export function ProductCard({ product, priority }: { product: Product; priority?: boolean }) {
   const fav = useFavorites()
+  const { t } = useI18n()
   const isFav = fav.favorites.includes(product.id)
   const avail = AVAILABILITY[product.availability]
 
@@ -18,7 +20,7 @@ export function ProductCard({ product, priority }: { product: Product; priority?
     <Link
       href={`#/produit/${product.slug}`}
       className="group flex flex-col overflow-hidden rounded-lg border bg-card shadow-sm transition-all hover:shadow-lg hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring"
-      aria-label={`Voir le produit ${product.name}`}
+      aria-label={t('card.view.aria', { name: product.name })}
     >
       <div className="relative aspect-square overflow-hidden bg-secondary">
         {product.images[0] ? (
@@ -31,15 +33,15 @@ export function ProductCard({ product, priority }: { product: Product; priority?
             priority={priority}
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-muted-foreground">Aperçu à venir</div>
+          <div className="flex h-full items-center justify-center text-muted-foreground">{t('card.comingSoon')}</div>
         )}
         <div className="absolute left-2 top-2 flex flex-col gap-1">
-          {product.isNew && <Badge className="bg-primary text-primary-foreground border-0">Nouveauté</Badge>}
-          {product.bestSeller && <Badge className="bg-noir text-amber-200 border-0">Meilleure vente</Badge>}
+          {product.isNew && <Badge className="bg-primary text-primary-foreground border-0">{t('card.badge.new')}</Badge>}
+          {product.bestSeller && <Badge className="bg-noir text-amber-200 border-0">{t('card.badge.best')}</Badge>}
         </div>
         <button
           type="button"
-          aria-label={isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+          aria-label={isFav ? t('card.fav.remove') : t('card.fav.add')}
           className="absolute right-2 top-2 rounded-full bg-white/90 p-2 shadow-sm transition-colors hover:bg-white"
           onClick={(e) => {
             e.preventDefault()
@@ -50,7 +52,7 @@ export function ProductCard({ product, priority }: { product: Product; priority?
         </button>
         {product.customizable && (
           <div className="absolute bottom-2 left-2">
-            <Badge className="bg-white/95 text-orange-700 border border-orange-200">Personnalisable</Badge>
+            <Badge className="bg-white/95 text-orange-700 border border-orange-200">{t('card.badge.custom')}</Badge>
           </div>
         )}
       </div>

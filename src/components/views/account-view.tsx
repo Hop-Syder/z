@@ -11,6 +11,7 @@ import { useFavorites } from '@/lib/store'
 import { useHydrated } from '@/lib/use-hydrated'
 import { formatXOF, formatDate, delayLabel } from '@/lib/format'
 import { PAYMENT_STATUS, CUSTOM_REQUEST_STATUS, COUNTRIES } from '@/lib/constants'
+import { useI18n } from '@/lib/i18n'
 import { StatusBadge, CustomizationSummary } from '@/components/shop/status-badge'
 import { OrderTimeline } from '@/components/shop/order-timeline'
 import { EmptyState } from '@/components/shop/empty-state'
@@ -99,6 +100,7 @@ function RequestStatusBadge({ status }: { status: string }) {
 /* ----------------------------- Écran connexion / inscription ----------------------------- */
 
 function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
+  const { t, lang } = useI18n()
   const [authTab, setAuthTab] = useState('connexion')
 
   const [loginEmail, setLoginEmail] = useState('')
@@ -118,7 +120,7 @@ function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
     e.preventDefault()
     setLoginError('')
     if (!EMAIL_RE.test(loginEmail.trim()) || !loginPassword) {
-      const msg = 'Veuillez saisir un e-mail valide et votre mot de passe.'
+      const msg = t('acc.login.invalid')
       setLoginError(msg)
       toast.error(msg)
       return
@@ -127,12 +129,12 @@ function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
     api
       .post<LoginResponse>('/api/auth/login', { email: loginEmail.trim(), password: loginPassword })
       .then((res) => {
-        toast.success(`Bonjour ${res.account.name || ''} ! Ravi de vous revoir.`)
+        toast.success(t('acc.login.welcome', { name: res.account.name || '' }))
         setLoginPassword('')
         onSuccess()
       })
       .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : 'Connexion impossible. Réessayez.'
+        const msg = err instanceof ApiError ? err.message : t('acc.login.error')
         setLoginError(msg)
         toast.error(msg)
       })
@@ -143,25 +145,25 @@ function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
     e.preventDefault()
     setRegError('')
     if (!regName.trim()) {
-      const msg = 'Veuillez indiquer votre nom.'
+      const msg = t('acc.reg.nameRequired')
       setRegError(msg)
       toast.error(msg)
       return
     }
     if (!EMAIL_RE.test(regEmail.trim())) {
-      const msg = 'Veuillez saisir une adresse e-mail valide.'
+      const msg = t('co.auth.emailInvalid')
       setRegError(msg)
       toast.error(msg)
       return
     }
     if (regPassword.length < 6) {
-      const msg = 'Le mot de passe doit contenir au moins 6 caractères.'
+      const msg = t('co.auth.passwordShort')
       setRegError(msg)
       toast.error(msg)
       return
     }
     if (regPassword !== regConfirm) {
-      const msg = 'La confirmation ne correspond pas au mot de passe.'
+      const msg = t('acc.reg.mismatch')
       setRegError(msg)
       toast.error(msg)
       return
@@ -175,11 +177,11 @@ function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
         password: regPassword,
       })
       .then((res) => {
-        toast.success(`Bienvenue ${res.account.name || ''} ! Votre compte est créé.`)
+        toast.success(t('acc.reg.welcome', { name: res.account.name || '' }))
         onSuccess()
       })
       .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : 'Inscription impossible. Réessayez.'
+        const msg = err instanceof ApiError ? err.message : t('acc.reg.error')
         setRegError(msg)
         toast.error(msg)
       })
@@ -192,35 +194,35 @@ function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-noir">
           <Gem className="h-7 w-7 text-gold" />
         </span>
-        <h1 className="mt-3 font-display text-2xl font-bold">Espace client</h1>
+        <h1 className="mt-3 font-display text-2xl font-bold">{t('acc.title')}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Connectez-vous pour retrouver vos commandes, vos favoris et vos demandes sur mesure.
+          {t('acc.subtitle')}
         </p>
       </div>
       <Card>
         <CardContent className="p-5 sm:p-6">
           <Tabs value={authTab} onValueChange={setAuthTab}>
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="connexion">Connexion</TabsTrigger>
-              <TabsTrigger value="inscription">Inscription</TabsTrigger>
+              <TabsTrigger value="connexion">{t('acc.tab.login')}</TabsTrigger>
+              <TabsTrigger value="inscription">{t('acc.tab.register')}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="connexion">
-              <form onSubmit={submitLogin} className="mt-2 space-y-4" aria-label="Connexion">
+              <form onSubmit={submitLogin} className="mt-2 space-y-4" aria-label={t('acc.tab.login')}>
                 <div>
-                  <Label htmlFor="ac-login-email">E-mail</Label>
+                  <Label htmlFor="ac-login-email">{t('co.email.label')}</Label>
                   <Input
                     id="ac-login-email"
                     type="email"
                     className="mt-1"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
-                    placeholder="vous@exemple.com"
+                    placeholder={t('acc.email.placeholder')}
                     autoComplete="email"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="ac-login-password">Mot de passe</Label>
+                  <Label htmlFor="ac-login-password">{t('acc.password')}</Label>
                   <Input
                     id="ac-login-password"
                     type="password"
@@ -237,15 +239,15 @@ function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
                 )}
                 <Button type="submit" className="h-11 w-full" disabled={loginLoading}>
                   {loginLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Se connecter
+                  {t('co.login')}
                 </Button>
               </form>
             </TabsContent>
 
             <TabsContent value="inscription">
-              <form onSubmit={submitRegister} className="mt-2 space-y-4" aria-label="Inscription">
+              <form onSubmit={submitRegister} className="mt-2 space-y-4" aria-label={t('acc.tab.register')}>
                 <div>
-                  <Label htmlFor="ac-reg-name">Nom et prénom</Label>
+                  <Label htmlFor="ac-reg-name">{t('co.name.label')}</Label>
                   <Input
                     id="ac-reg-name"
                     className="mt-1"
@@ -255,19 +257,19 @@ function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="ac-reg-email">E-mail</Label>
+                  <Label htmlFor="ac-reg-email">{t('co.email.label')}</Label>
                   <Input
                     id="ac-reg-email"
                     type="email"
                     className="mt-1"
                     value={regEmail}
                     onChange={(e) => setRegEmail(e.target.value)}
-                    placeholder="vous@exemple.com"
+                    placeholder={t('acc.email.placeholder')}
                     autoComplete="email"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="ac-reg-phone">Téléphone (optionnel)</Label>
+                  <Label htmlFor="ac-reg-phone">{t('acc.phone.optional')}</Label>
                   <Input
                     id="ac-reg-phone"
                     type="tel"
@@ -279,7 +281,7 @@ function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="ac-reg-password">Mot de passe</Label>
+                  <Label htmlFor="ac-reg-password">{t('acc.password')}</Label>
                   <Input
                     id="ac-reg-password"
                     type="password"
@@ -288,10 +290,10 @@ function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
                     onChange={(e) => setRegPassword(e.target.value)}
                     autoComplete="new-password"
                   />
-                  <p className="mt-1 text-xs text-muted-foreground">6 caractères minimum.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{t('acc.password.hint')}</p>
                 </div>
                 <div>
-                  <Label htmlFor="ac-reg-confirm">Confirmer le mot de passe</Label>
+                  <Label htmlFor="ac-reg-confirm">{t('acc.password.confirm')}</Label>
                   <Input
                     id="ac-reg-confirm"
                     type="password"
@@ -308,7 +310,7 @@ function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
                 )}
                 <Button type="submit" className="h-11 w-full" disabled={regLoading}>
                   {regLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Créer mon compte
+                  {t('co.createAccount.submit')}
                 </Button>
               </form>
             </TabsContent>
@@ -322,38 +324,39 @@ function AuthScreen({ onSuccess }: { onSuccess: () => void }) {
 /* --------------------------------- Mes commandes --------------------------------- */
 
 function OrderTotals({ order }: { order: OrderDTO }) {
+  const { t, lang } = useI18n()
   return (
     <dl className="space-y-2 text-sm">
       {order.customizationTotal > 0 ? (
         <>
           <div className="flex justify-between">
-            <dt className="text-muted-foreground">Sous-total articles</dt>
+            <dt className="text-muted-foreground">{t('cart.subtotal')}</dt>
             <dd>{formatXOF(order.subtotal - order.customizationTotal)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-muted-foreground">Personnalisation</dt>
+            <dt className="text-muted-foreground">{t('cart.customization')}</dt>
             <dd>{formatXOF(order.customizationTotal)}</dd>
           </div>
         </>
       ) : (
         <div className="flex justify-between">
-          <dt className="text-muted-foreground">Sous-total</dt>
+          <dt className="text-muted-foreground">{t('track.subtotal')}</dt>
           <dd>{formatXOF(order.subtotal)}</dd>
         </div>
       )}
       {order.discount > 0 && (
         <div className="flex justify-between text-emerald-700">
-          <dt>Remise {order.promoCode ? `(${order.promoCode})` : ''}</dt>
+          <dt>{t('track.discount')} {order.promoCode ? `(${order.promoCode})` : ''}</dt>
           <dd>- {formatXOF(order.discount)}</dd>
         </div>
       )}
       <div className="flex justify-between">
-        <dt className="text-muted-foreground">Livraison</dt>
-        <dd>{order.shippingPrice === 0 ? 'Gratuite' : formatXOF(order.shippingPrice)}</dd>
+        <dt className="text-muted-foreground">{t('co.shipping')}</dt>
+        <dd>{order.shippingPrice === 0 ? t('track.freeShip') : formatXOF(order.shippingPrice)}</dd>
       </div>
       <Separator className="my-2" />
       <div className="flex items-baseline justify-between">
-        <dt className="font-display text-base font-semibold">Total</dt>
+        <dt className="font-display text-base font-semibold">{t('common.total')}</dt>
         <dd className="font-display text-lg font-bold text-primary">{formatXOF(order.total)}</dd>
       </div>
     </dl>
@@ -361,6 +364,7 @@ function OrderTotals({ order }: { order: OrderDTO }) {
 }
 
 function OrdersTab({ orders }: { orders: OrderDTO[] }) {
+  const { t, lang } = useI18n()
   const [detailOrder, setDetailOrder] = useState<OrderDTO | null>(null)
   const [slugMap, setSlugMap] = useState<Record<string, string>>({})
 
@@ -391,9 +395,9 @@ function OrdersTab({ orders }: { orders: OrderDTO[] }) {
       {orders.length === 0 ? (
         <EmptyState
           icon={Package}
-          title="Aucune commande pour l'instant"
-          description="Vos créations sur mesure vous attendent — explorez le catalogue de l'atelier."
-          actionLabel="Découvrir le catalogue"
+          title={t('acc.orders.empty.title')}
+          description={t('acc.orders.empty.text')}
+          actionLabel={t('acc.orders.empty.cta')}
           actionTo="/catalogue"
         />
       ) : (
@@ -407,13 +411,18 @@ function OrdersTab({ orders }: { orders: OrderDTO[] }) {
                   <PaymentBadge status={o.paymentStatus} />
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Passée le {formatDate(o.createdAt)} · {o.items.length} article{o.items.length > 1 ? 's' : ''}
+                  {t('track.placedOn', { date: formatDate(o.createdAt) })} ·{' '}
+                  {t('acc.orders.items', {
+                    count: o.items.length,
+                    s: o.items.length > 1 ? 's' : '',
+                    p: o.items.length > 1 ? 's' : '',
+                  })}
                 </p>
               </div>
               <div className="flex items-center gap-4">
                 <p className="font-display text-lg font-bold text-primary">{formatXOF(o.total)}</p>
                 <Button className="h-11" onClick={() => openDetails(o)}>
-                  Détails
+                  {t('acc.orders.details')}
                 </Button>
               </div>
             </CardContent>
@@ -427,10 +436,10 @@ function OrdersTab({ orders }: { orders: OrderDTO[] }) {
             <>
               <DialogHeader>
                 <DialogTitle className="font-display">
-                  Commande <span className="font-mono">{detailOrder.number}</span>
+                  {t('track.order')} <span className="font-mono">{detailOrder.number}</span>
                 </DialogTitle>
                 <DialogDescription>
-                  Récapitulatif complet — personnalisation, fabrication et livraison.
+                  {t('acc.orders.desc')}
                 </DialogDescription>
               </DialogHeader>
 
@@ -438,7 +447,7 @@ function OrdersTab({ orders }: { orders: OrderDTO[] }) {
                 <StatusBadge status={detailOrder.status} />
                 <PaymentBadge status={detailOrder.paymentStatus} />
                 <span className="text-xs text-muted-foreground">
-                  Passée le {formatDate(detailOrder.createdAt)}
+                  {t('track.placedOn', { date: formatDate(detailOrder.createdAt) })}
                 </span>
               </div>
 
@@ -457,7 +466,7 @@ function OrdersTab({ orders }: { orders: OrderDTO[] }) {
                         <p className="font-bold text-primary">{formatXOF(item.lineTotal)}</p>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        Quantité : {item.quantity} · Prix unitaire :{' '}
+                        {t('track.qty')} {item.quantity} · {t('track.unitPrice')}{' '}
                         {formatXOF(item.unitBasePrice + item.unitVariantPrice + item.unitCustomizationPrice)}
                       </p>
                       <div className="mt-2">
@@ -473,10 +482,10 @@ function OrdersTab({ orders }: { orders: OrderDTO[] }) {
                         <Link
                           to={`/produit/${slugMap[item.productId]}`}
                           className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-primary underline-offset-2 hover:underline"
-                          ariaLabel={`Re-commander ${item.name}`}
+                          ariaLabel={t('acc.orders.reorder.aria', { name: item.name })}
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
-                          Re-commander
+                          {t('acc.orders.reorder')}
                         </Link>
                       )}
                     </div>
@@ -488,26 +497,26 @@ function OrdersTab({ orders }: { orders: OrderDTO[] }) {
               <dl className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-md bg-secondary p-3">
                   <dt className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Hammer className="h-3.5 w-3.5 text-primary" /> Fabrication
+                    <Hammer className="h-3.5 w-3.5 text-primary" /> {t('track.fabrication')}
                   </dt>
                   <dd className="mt-1 text-sm font-semibold">
-                    {detailOrder.fabricationDays > 0 ? `${detailOrder.fabricationDays} j` : '—'}
+                    {detailOrder.fabricationDays > 0 ? t('track.days.short', { n: detailOrder.fabricationDays }) : '—'}
                   </dd>
                 </div>
                 <div className="rounded-md bg-secondary p-3">
                   <dt className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Truck className="h-3.5 w-3.5 text-primary" /> Transport
+                    <Truck className="h-3.5 w-3.5 text-primary" /> {t('track.transport')}
                   </dt>
                   <dd className="mt-1 text-sm font-semibold">
-                    {delayLabel(detailOrder.shippingDaysMin, detailOrder.shippingDaysMax)}
+                    {delayLabel(detailOrder.shippingDaysMin, detailOrder.shippingDaysMax, lang)}
                   </dd>
                 </div>
                 <div className="rounded-md bg-secondary p-3">
                   <dt className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Clock className="h-3.5 w-3.5 text-primary" /> Total estimé
+                    <Clock className="h-3.5 w-3.5 text-primary" /> {t('track.totalEst')}
                   </dt>
                   <dd className="mt-1 text-sm font-semibold text-primary">
-                    {detailOrder.fabricationDays + 2 + detailOrder.shippingDaysMax} j environ
+                    {t('track.daysAbout', { n: detailOrder.fabricationDays + 2 + detailOrder.shippingDaysMax })}
                   </dd>
                 </div>
               </dl>
@@ -516,7 +525,7 @@ function OrdersTab({ orders }: { orders: OrderDTO[] }) {
               <div className="flex items-start gap-2 text-sm">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <div>
-                  <p className="font-semibold">{detailOrder.shippingLabel || 'Adresse de livraison'}</p>
+                  <p className="font-semibold">{detailOrder.shippingLabel || t('acc.orders.addressFallback')}</p>
                   <p className="text-muted-foreground">
                     {[
                       detailOrder.quarter,
@@ -530,7 +539,7 @@ function OrdersTab({ orders }: { orders: OrderDTO[] }) {
                   </p>
                   {detailOrder.deliveryInstructions && (
                     <p className="mt-1 italic text-muted-foreground">
-                      Instructions : « {detailOrder.deliveryInstructions} »
+                      {t('track.instructions', { text: detailOrder.deliveryInstructions })}
                     </p>
                   )}
                 </div>
@@ -541,16 +550,16 @@ function OrdersTab({ orders }: { orders: OrderDTO[] }) {
 
               {/* Chronologie */}
               <div>
-                <h3 className="mb-3 font-display text-lg font-semibold">Chronologie</h3>
+                <h3 className="mb-3 font-display text-lg font-semibold">{t('track.timeline')}</h3>
                 <OrderTimeline events={detailOrder.events} currentStatus={detailOrder.status} />
               </div>
 
               <DialogFooter className="gap-2">
                 <Button variant="ghost" className="h-11" onClick={closeDetails}>
-                  Fermer
+                  {t('common.close')}
                 </Button>
                 <Button className="h-11" asChild>
-                  <Link to={`/suivi?number=${encodeURIComponent(detailOrder.number)}`}>Suivre</Link>
+                  <Link to={`/suivi?number=${encodeURIComponent(detailOrder.number)}`}>{t('track.submit')}</Link>
                 </Button>
               </DialogFooter>
             </>
@@ -564,6 +573,7 @@ function OrdersTab({ orders }: { orders: OrderDTO[] }) {
 /* ----------------------------------- Favoris ----------------------------------- */
 
 function FavoritesTab() {
+  const { t, lang } = useI18n()
   const hydrated = useHydrated()
   const favorites = useFavorites((s) => s.favorites)
   const toggleFavorite = useFavorites((s) => s.toggle)
@@ -604,9 +614,9 @@ function FavoritesTab() {
     return (
       <EmptyState
         icon={Heart}
-        title="Vos favoris"
-        description="Aucun favori pour l'instant — explorez le catalogue."
-        actionLabel="Explorer le catalogue"
+        title={t('acc.fav.title')}
+        description={t('acc.fav.empty')}
+        actionLabel={t('acc.fav.cta')}
         actionTo="/catalogue"
       />
     )
@@ -616,7 +626,7 @@ function FavoritesTab() {
     return (
       <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin text-primary" />
-        Chargement de vos favoris…
+        {t('acc.fav.loading')}
       </div>
     )
   }
@@ -624,7 +634,7 @@ function FavoritesTab() {
   if (favProducts.length === 0) {
     return (
       <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-        Les créations mises en favori ne sont plus disponibles en ligne.
+        {t('acc.fav.gone')}
       </p>
     )
   }
@@ -633,7 +643,7 @@ function FavoritesTab() {
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
       {favProducts.map((p) => (
         <div key={p.id} className="group relative overflow-hidden rounded-lg border bg-card">
-          <Link to={`/produit/${p.slug}`} ariaLabel={`Voir la fiche de ${p.name}`} className="block">
+          <Link to={`/produit/${p.slug}`} ariaLabel={t('acc.fav.view.aria', { name: p.name })} className="block">
             <div className="relative aspect-square bg-secondary">
               {p.images[0] ? (
                 <Image
@@ -653,7 +663,7 @@ function FavoritesTab() {
           <button
             type="button"
             onClick={() => removeFavorite(p.id)}
-            aria-label={`Retirer ${p.name} des favoris`}
+            aria-label={t('acc.fav.remove.aria', { name: p.name })}
             className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full border bg-background/90 shadow-sm transition-colors hover:bg-accent"
           >
             <Heart className="h-4 w-4 fill-primary text-primary" />
@@ -687,6 +697,7 @@ const EMPTY_ADDRESS: AddressForm = {
 }
 
 function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: () => void }) {
+  const { t, lang } = useI18n()
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState<AddressForm>(EMPTY_ADDRESS)
   const [saving, setSaving] = useState(false)
@@ -697,7 +708,7 @@ function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.city.trim()) {
-      const msg = 'La ville est requise.'
+      const msg = t('acc.addr.cityRequired')
       setInlineError(msg)
       toast.error(msg)
       return
@@ -707,13 +718,13 @@ function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: 
     api
       .post<{ ok: boolean }>('/api/account/addresses', { ...form })
       .then(() => {
-        toast.success('Adresse enregistrée.')
+        toast.success(t('acc.addr.saved'))
         setOpen(false)
         setForm(EMPTY_ADDRESS)
         onChanged()
       })
       .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : 'Enregistrement impossible. Réessayez.'
+        const msg = err instanceof ApiError ? err.message : t('acc.addr.saveError')
         setInlineError(msg)
         toast.error(msg)
       })
@@ -724,11 +735,11 @@ function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: 
     api
       .del<{ ok: boolean }>(`/api/account/addresses?id=${encodeURIComponent(id)}`)
       .then(() => {
-        toast.success('Adresse supprimée.')
+        toast.success(t('acc.addr.deleted'))
         onChanged()
       })
       .catch((err) =>
-        toast.error(err instanceof ApiError ? err.message : 'Suppression impossible. Réessayez.')
+        toast.error(err instanceof ApiError ? err.message : t('acc.addr.deleteError'))
       )
   }
 
@@ -739,32 +750,32 @@ function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: 
           <DialogTrigger asChild>
             <Button className="h-11">
               <Plus className="h-4 w-4" />
-              Ajouter une adresse
+              {t('acc.addr.add')}
             </Button>
           </DialogTrigger>
           <DialogContent className="max-h-[85vh] overflow-y-auto custom-scrollbar sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle className="font-display">Nouvelle adresse</DialogTitle>
+              <DialogTitle className="font-display">{t('acc.addr.new.title')}</DialogTitle>
               <DialogDescription>
-                Enregistrez une adresse de livraison pour gagner du temps lors de vos prochaines commandes.
+                {t('acc.addr.new.desc')}
               </DialogDescription>
             </DialogHeader>
-            <form onSubmit={submit} className="space-y-4" aria-label="Ajout d'adresse">
+            <form onSubmit={submit} className="space-y-4" aria-label={t('acc.addr.form.aria')}>
               <div>
-                <Label htmlFor="ad-label">Libellé</Label>
+                <Label htmlFor="ad-label">{t('acc.addr.label')}</Label>
                 <Input
                   id="ad-label"
                   className="mt-1"
                   value={form.label}
                   onChange={(e) => update({ label: e.target.value })}
-                  placeholder="Domicile, bureau…"
+                  placeholder={t('acc.addr.label.placeholder')}
                 />
               </div>
               <div>
-                <Label htmlFor="ad-country">Pays</Label>
+                <Label htmlFor="ad-country">{t('co.country')}</Label>
                 <Select value={form.country} onValueChange={(v) => update({ country: v })}>
                   <SelectTrigger id="ad-country" className="mt-1">
-                    <SelectValue placeholder="Choisir un pays" />
+                    <SelectValue placeholder={t('acc.addr.country.placeholder')} />
                   </SelectTrigger>
                   <SelectContent>
                     {COUNTRIES.map((c) => (
@@ -777,7 +788,7 @@ function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: 
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="ad-city">Ville</Label>
+                  <Label htmlFor="ad-city">{t('co.city')}</Label>
                   <Input
                     id="ad-city"
                     className="mt-1"
@@ -786,7 +797,7 @@ function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: 
                   />
                 </div>
                 <div>
-                  <Label htmlFor="ad-commune">Commune</Label>
+                  <Label htmlFor="ad-commune">{t('acc.addr.commune')}</Label>
                   <Input
                     id="ad-commune"
                     className="mt-1"
@@ -797,7 +808,7 @@ function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: 
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="ad-quarter">Quartier</Label>
+                  <Label htmlFor="ad-quarter">{t('co.quarter')}</Label>
                   <Input
                     id="ad-quarter"
                     className="mt-1"
@@ -806,7 +817,7 @@ function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: 
                   />
                 </div>
                 <div>
-                  <Label htmlFor="ad-street">Rue / repère</Label>
+                  <Label htmlFor="ad-street">{t('acc.addr.street')}</Label>
                   <Input
                     id="ad-street"
                     className="mt-1"
@@ -816,14 +827,14 @@ function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: 
                 </div>
               </div>
               <div>
-                <Label htmlFor="ad-instructions">Instructions de livraison (optionnel)</Label>
+                <Label htmlFor="ad-instructions">{t('acc.addr.instructions')}</Label>
                 <Textarea
                   id="ad-instructions"
                   className="mt-1"
                   rows={2}
                   value={form.instructions}
                   onChange={(e) => update({ instructions: e.target.value })}
-                  placeholder="Code portail, étage, horaires de réception…"
+                  placeholder={t('acc.addr.instructions.placeholder')}
                 />
               </div>
               {inlineError && (
@@ -833,11 +844,11 @@ function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: 
               )}
               <DialogFooter className="gap-2">
                 <Button type="button" variant="ghost" className="h-11" onClick={() => setOpen(false)}>
-                  Annuler
+                  {t('common.cancel')}
                 </Button>
                 <Button type="submit" className="h-11" disabled={saving}>
                   {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Enregistrer
+                  {t('common.save')}
                 </Button>
               </DialogFooter>
             </form>
@@ -847,7 +858,7 @@ function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: 
 
       {account.addresses.length === 0 ? (
         <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-          Aucune adresse enregistrée — ajoutez-en une pour préremplir vos livraisons.
+          {t('acc.addr.empty')}
         </p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -856,13 +867,13 @@ function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: 
               <CardContent className="p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-semibold">{a.label || 'Adresse'}</p>
+                    <p className="font-semibold">{a.label || t('co.address.default')}</p>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {[a.street, a.quarter, a.commune, a.city, a.country].filter(Boolean).join(', ')}
                     </p>
                     {a.instructions && (
                       <p className="mt-1 text-xs italic text-muted-foreground">
-                        Instructions : {a.instructions}
+                        {t('acc.addr.instructionsLine', { text: a.instructions })}
                       </p>
                     )}
                   </div>
@@ -871,7 +882,7 @@ function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: 
                     size="icon"
                     className="h-11 w-11 shrink-0 text-red-700 hover:bg-red-50 hover:text-red-800"
                     onClick={() => remove(a.id)}
-                    aria-label={`Supprimer l'adresse ${a.label || 'sans libellé'}`}
+                    aria-label={t('acc.addr.delete.aria', { label: a.label || t('acc.addr.noLabel') })}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -888,20 +899,21 @@ function AddressesTab({ account, onChanged }: { account: AccountDTO; onChanged: 
 /* ------------------------------ Demandes sur mesure ------------------------------ */
 
 function RequestsTab({ requests }: { requests: CustomRequestDTO[] }) {
+  const { t, lang } = useI18n()
   const [acceptedIds, setAcceptedIds] = useState<string[]>([])
 
   const acceptQuote = (id: string) => {
     setAcceptedIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
-    toast.success("Devis accepté ! Contactez l'atelier pour finaliser la commande.")
+    toast.success(t('acc.req.accepted'))
   }
 
   if (requests.length === 0) {
     return (
       <EmptyState
         icon={PenTool}
-        title="Aucune demande sur mesure"
-        description="Décrivez votre idée à l'atelier : vous recevrez une proposition et un devis sous 48 h ouvrées."
-        actionLabel="Créons ensemble votre idée"
+        title={t('acc.req.empty.title')}
+        description={t('acc.req.empty.text')}
+        actionLabel={t('footer.shop.custom')}
         actionTo="/sur-mesure"
       />
     )
@@ -920,25 +932,25 @@ function RequestsTab({ requests }: { requests: CustomRequestDTO[] }) {
             <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
               {r.budget && (
                 <div className="flex gap-2">
-                  <dt className="shrink-0 text-muted-foreground">Budget :</dt>
+                  <dt className="shrink-0 text-muted-foreground">{t('acc.req.budget')}</dt>
                   <dd>{r.budget}</dd>
                 </div>
               )}
               {r.desiredDate && (
                 <div className="flex gap-2">
-                  <dt className="shrink-0 text-muted-foreground">Date souhaitée :</dt>
+                  <dt className="shrink-0 text-muted-foreground">{t('acc.req.date')}</dt>
                   <dd>{r.desiredDate}</dd>
                 </div>
               )}
               {r.dimensions && (
                 <div className="flex gap-2">
-                  <dt className="shrink-0 text-muted-foreground">Dimensions :</dt>
+                  <dt className="shrink-0 text-muted-foreground">{t('acc.req.dimensions')}</dt>
                   <dd>{r.dimensions}</dd>
                 </div>
               )}
             </dl>
             <p className="mt-2 text-xs text-muted-foreground">
-              Demande envoyée le {formatDate(r.createdAt)} · Référence{' '}
+              {t('acc.req.sentOn', { date: formatDate(r.createdAt) })} · {t('acc.req.ref')}{' '}
               <span className="font-mono">{r.id}</span>
             </p>
 
@@ -946,15 +958,19 @@ function RequestsTab({ requests }: { requests: CustomRequestDTO[] }) {
               <div className="mt-4 rounded-md border border-gold bg-accent p-4">
                 <p className="flex items-center gap-2 text-sm font-semibold text-accent-foreground">
                   <Sparkles className="h-4 w-4 shrink-0 text-gold" />
-                  Proposition de l&apos;atelier
+                  {t('acc.req.proposal')}
                 </p>
                 {r.quoteMessage && (
                   <p className="mt-2 whitespace-pre-line text-sm text-accent-foreground">{r.quoteMessage}</p>
                 )}
                 <p className="mt-2 text-sm font-semibold text-accent-foreground">
-                  Devis : {formatXOF(r.quotePrice)}
+                  {t('acc.req.quote')} {formatXOF(r.quotePrice)}
                   {r.quoteDays > 0
-                    ? ` — Délai : ${r.quoteDays} jour${r.quoteDays > 1 ? 's' : ''}`
+                    ? t('acc.req.leadtime', {
+                        n: r.quoteDays,
+                        s: r.quoteDays > 1 ? 's' : '',
+                        p: r.quoteDays > 1 ? 's' : '',
+                      })
                     : ''}
                 </p>
                 <Button
@@ -965,14 +981,14 @@ function RequestsTab({ requests }: { requests: CustomRequestDTO[] }) {
                   {acceptedIds.includes(r.id) ? (
                     <>
                       <CheckCircle2 className="h-4 w-4" />
-                      Devis accepté
+                      {t('acc.req.acceptedLabel')}
                     </>
                   ) : (
-                    'Accepter le devis'
+                    t('acc.req.accept')
                   )}
                 </Button>
                 <p className="mt-2 text-xs text-accent-foreground/80">
-                  La commande sera créée par l&apos;atelier lors de la confirmation.
+                  {t('acc.req.note')}
                 </p>
               </div>
             )}
@@ -986,6 +1002,7 @@ function RequestsTab({ requests }: { requests: CustomRequestDTO[] }) {
 /* ----------------------------------- Sécurité ----------------------------------- */
 
 function SecurityTab() {
+  const { t, lang } = useI18n()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -995,19 +1012,19 @@ function SecurityTab() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!current) {
-      const msg = 'Saisissez votre mot de passe actuel.'
+      const msg = t('acc.sec.currentRequired')
       setInlineError(msg)
       toast.error(msg)
       return
     }
     if (next.length < 6) {
-      const msg = 'Le nouveau mot de passe doit contenir au moins 6 caractères.'
+      const msg = t('acc.sec.newShort')
       setInlineError(msg)
       toast.error(msg)
       return
     }
     if (next !== confirm) {
-      const msg = 'La confirmation ne correspond pas au nouveau mot de passe.'
+      const msg = t('acc.sec.mismatch')
       setInlineError(msg)
       toast.error(msg)
       return
@@ -1017,13 +1034,13 @@ function SecurityTab() {
     api
       .post<{ ok: boolean }>('/api/account/password', { currentPassword: current, newPassword: next })
       .then(() => {
-        toast.success('Mot de passe mis à jour.')
+        toast.success(t('acc.sec.updated'))
         setCurrent('')
         setNext('')
         setConfirm('')
       })
       .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : 'Modification impossible. Réessayez.'
+        const msg = err instanceof ApiError ? err.message : t('acc.sec.error')
         setInlineError(msg)
         toast.error(msg)
       })
@@ -1034,10 +1051,10 @@ function SecurityTab() {
     <div className="mx-auto w-full max-w-lg space-y-4">
       <Card>
         <CardContent className="p-5 sm:p-6">
-          <h3 className="font-display text-lg font-semibold">Changer de mot de passe</h3>
-          <form onSubmit={submit} className="mt-4 space-y-4" aria-label="Changement de mot de passe">
+          <h3 className="font-display text-lg font-semibold">{t('acc.sec.title')}</h3>
+          <form onSubmit={submit} className="mt-4 space-y-4" aria-label={t('acc.sec.form.aria')}>
             <div>
-              <Label htmlFor="sec-current">Mot de passe actuel</Label>
+              <Label htmlFor="sec-current">{t('acc.sec.current')}</Label>
               <Input
                 id="sec-current"
                 type="password"
@@ -1048,7 +1065,7 @@ function SecurityTab() {
               />
             </div>
             <div>
-              <Label htmlFor="sec-new">Nouveau mot de passe</Label>
+              <Label htmlFor="sec-new">{t('acc.sec.new')}</Label>
               <Input
                 id="sec-new"
                 type="password"
@@ -1057,10 +1074,10 @@ function SecurityTab() {
                 onChange={(e) => setNext(e.target.value)}
                 autoComplete="new-password"
               />
-              <p className="mt-1 text-xs text-muted-foreground">6 caractères minimum.</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t('acc.password.hint')}</p>
             </div>
             <div>
-              <Label htmlFor="sec-confirm">Confirmer le nouveau mot de passe</Label>
+              <Label htmlFor="sec-confirm">{t('acc.sec.confirm')}</Label>
               <Input
                 id="sec-confirm"
                 type="password"
@@ -1077,7 +1094,7 @@ function SecurityTab() {
             )}
             <Button type="submit" className="h-11" disabled={saving}>
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              Mettre à jour
+              {t('acc.sec.submit')}
             </Button>
           </form>
         </CardContent>
@@ -1085,10 +1102,9 @@ function SecurityTab() {
 
       <Alert>
         <Bell className="h-4 w-4" />
-        <AlertTitle>Notifications</AlertTitle>
+        <AlertTitle>{t('acc.sec.notifications')}</AlertTitle>
         <AlertDescription>
-          Les notifications e-mail/WhatsApp seront actives dès configuration par l&apos;atelier ; le suivi
-          reste disponible ici à tout moment.
+          {t('acc.sec.notifications.text')}
         </AlertDescription>
       </Alert>
     </div>
@@ -1098,6 +1114,7 @@ function SecurityTab() {
 /* ----------------------------------- Vue principale ----------------------------------- */
 
 export function AccountView() {
+  const { t, lang } = useI18n()
   const [loading, setLoading] = useState(true)
   const [account, setAccount] = useState<AccountDTO | null>(null)
   const [orders, setOrders] = useState<OrderDTO[]>([])
@@ -1128,13 +1145,13 @@ export function AccountView() {
     api
       .post<{ ok: boolean }>('/api/auth/logout')
       .then(() => {
-        toast.success('Vous êtes déconnecté(e). À bientôt !')
+        toast.success(t('acc.logout.ok'))
         setAccount(null)
         setOrders([])
         setRequests([])
         setTab('commandes')
       })
-      .catch(() => toast.error('Déconnexion impossible. Réessayez.'))
+      .catch(() => toast.error(t('acc.logout.error')))
   }
 
   return (
@@ -1146,7 +1163,7 @@ export function AccountView() {
             className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent"
             aria-hidden
           />
-          <p className="mt-4 text-sm text-muted-foreground">Chargement de votre espace client…</p>
+          <p className="mt-4 text-sm text-muted-foreground">{t('acc.loading')}</p>
         </div>
       ) : !account ? (
         <AuthScreen onSuccess={fetchMe} />
@@ -1154,13 +1171,13 @@ export function AccountView() {
         <>
           <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Espace client</p>
-              <h1 className="mt-1 font-display text-3xl font-bold">Bonjour, {account.name}</h1>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">{t('acc.title')}</p>
+              <h1 className="mt-1 font-display text-3xl font-bold">{t('acc.hello', { name: account.name })}</h1>
               <p className="mt-1 text-sm text-muted-foreground">{account.email}</p>
             </div>
             <Button variant="outline" className="h-11" onClick={logout}>
               <LogOut className="h-4 w-4" />
-              Déconnexion
+              {t('acc.logout')}
             </Button>
           </header>
 
@@ -1168,23 +1185,23 @@ export function AccountView() {
             <TabsList className="grid w-full grid-cols-2 sm:grid-cols-5">
               <TabsTrigger value="commandes" className="gap-1.5">
                 <Package className="h-4 w-4" />
-                Mes commandes
+                {t('acc.tab.orders')}
               </TabsTrigger>
               <TabsTrigger value="favoris" className="gap-1.5">
                 <Heart className="h-4 w-4" />
-                Favoris
+                {t('acc.tab.favorites')}
               </TabsTrigger>
               <TabsTrigger value="adresses" className="gap-1.5">
                 <MapPin className="h-4 w-4" />
-                Adresses
+                {t('acc.tab.addresses')}
               </TabsTrigger>
               <TabsTrigger value="sur-mesure" className="gap-1.5">
                 <PenTool className="h-4 w-4" />
-                Sur mesure
+                {t('nav.custom')}
               </TabsTrigger>
               <TabsTrigger value="securite" className="gap-1.5">
                 <ShieldCheck className="h-4 w-4" />
-                Sécurité
+                {t('acc.tab.security')}
               </TabsTrigger>
             </TabsList>
 

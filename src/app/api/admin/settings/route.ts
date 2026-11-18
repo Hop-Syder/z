@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAdmin } from '@/lib/admin-guard'
+import { requireAdminSection } from '@/lib/admin-guard'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,7 +11,7 @@ const EDITABLE_KEYS = [
 ]
 
 export async function GET() {
-  const denied = await requireAdmin()
+  const denied = await requireAdminSection('settings')
   if (denied) return denied
   const rows = await db.setting.findMany()
   const settings: Record<string, string> = {}
@@ -20,7 +20,7 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
-  const denied = await requireAdmin()
+  const denied = await requireAdminSection('settings')
   if (denied) return denied
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object') {

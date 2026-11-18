@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAdmin } from '@/lib/admin-guard'
+import { requireAdminAccount } from '@/lib/admin-guard'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const denied = await requireAdmin()
+  const { account, denied } = await requireAdminAccount()
   if (denied) return denied
 
   const [orders, orderItems, productCount, customers, requests, subscribers, activePromos] =
@@ -75,6 +75,28 @@ export async function GET() {
     .sort((a, b) => b.count - a.count)
     .slice(0, 8)
 
+  // Stock faible : produits actifs bientôt épuisés
+  const lowStockProducts = await db.product.findMany({
+    where: { active: true, stock: { lte: 5 } },
+    select: { id: true, name: true, stock: true },
+    orderBy: { stock: 'asc' },
+    take: 6,
+  })
+
+  // Derniers clients inscrits
+  const recentCustomers = await db.customer.findMany({
+    select: { id: true, name: true, email: true, createdAt: true },
+    orderBy: { createdAt: 'desc' },
+    take: 5,
+  })
+
+  // Dernières commandes à suivre
+  const latestOrders = await db.order.findMany({
+    select: { number: true, customerName: true, total: true, status: true, createdAt: true },
+    orderBy: { createdAt: 'desc' },
+    take: 6,
+  })
+
   return NextResponse.json({
     revenue,
     orderCount: orders.length,
@@ -95,5 +117,10 @@ export async function GET() {
     topCustomized,
     evolution,
     geo,
+    role: account.role,
+    username: account.username,
+    lowStock: lowStockProducts,
+    recentCustomers,
+    latestOrders,
   })
 }

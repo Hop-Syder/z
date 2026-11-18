@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAdmin } from '@/lib/admin-guard'
+import { requireAdminSection } from '@/lib/admin-guard'
 import { ORDER_STATUS } from '@/lib/constants'
 
 export const dynamic = 'force-dynamic'
 
 export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
-  const denied = await requireAdmin()
+  const denied = await requireAdminSection('orders')
   if (denied) return denied
   const { id } = await ctx.params
   const body = await req.json().catch(() => null)

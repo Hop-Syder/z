@@ -10,6 +10,7 @@ import { Link } from '@/lib/router'
 import { useHydrated } from '@/lib/use-hydrated'
 import { formatXOF, formatDate, delayLabel } from '@/lib/format'
 import { PAYMENT_METHODS, PAYMENT_STATUS, DELIVERY_MODES } from '@/lib/constants'
+import { useI18n } from '@/lib/i18n'
 import { StatusBadge, CustomizationSummary } from '@/components/shop/status-badge'
 import { OrderTimeline } from '@/components/shop/order-timeline'
 import { Button } from '@/components/ui/button'
@@ -55,6 +56,7 @@ function PaymentBadge({ status }: { status: string }) {
 
 /** Résultat complet : en-tête, actions attendues, délais, articles, adresse, totaux, chronologie, contact. */
 function TrackResult({ order, settings }: { order: OrderDTO; settings: SettingsDTO | null }) {
+  const { t, lang } = useI18n()
   const waDigits = (settings?.whatsappNumber || '').replace(/[^0-9]/g, '')
   const paymentLabel = PAYMENT_METHODS[order.paymentMethod]?.label || ''
   const deliveryLabel = DELIVERY_MODES[order.deliveryMode] || order.deliveryMode
@@ -70,9 +72,9 @@ function TrackResult({ order, settings }: { order: OrderDTO; settings: SettingsD
         <CardContent className="p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Commande</p>
+              <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">{t('track.order')}</p>
               <p className="mt-1 font-display text-2xl font-bold tracking-wide">{order.number}</p>
-              <p className="mt-1 text-sm text-muted-foreground">Passée le {formatDate(order.createdAt)}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t('track.placedOn', { date: formatDate(order.createdAt) })}</p>
             </div>
             <div className="flex flex-col items-start gap-2 sm:items-end">
               <StatusBadge status={order.status} />
@@ -80,7 +82,7 @@ function TrackResult({ order, settings }: { order: OrderDTO; settings: SettingsD
             </div>
           </div>
           <p className="mt-3 text-sm text-muted-foreground">
-            Client : {order.customerName} · {order.customerPhone}
+            {t('track.customer')} {order.customerName} · {order.customerPhone}
             {order.customerEmail ? ` · ${order.customerEmail}` : ''}
           </p>
         </CardContent>
@@ -90,28 +92,27 @@ function TrackResult({ order, settings }: { order: OrderDTO; settings: SettingsD
       {order.status === 'paiement_attente' && (
         <Alert className="border-amber-300 bg-amber-50 text-amber-900">
           <HandCoins className="h-4 w-4" />
-          <AlertTitle>Action attendue</AlertTitle>
+          <AlertTitle>{t('track.action.title')}</AlertTitle>
           <AlertDescription>
-            Finalisez votre paiement — instructions envoyées par e-mail, ou contactez-nous.
+            {t('track.action.text')}
           </AlertDescription>
         </Alert>
       )}
       {(order.status === 'attente_validation_client' || order.status === 'personnalisation_a_valider') && (
         <Alert className="border-orange-300 bg-orange-50 text-orange-900">
           <UserCheck className="h-4 w-4" />
-          <AlertTitle>Maquette à valider</AlertTitle>
+          <AlertTitle>{t('track.proof.title')}</AlertTitle>
           <AlertDescription>
-            L&apos;atelier vous a envoyé une maquette à valider — confirmez via WhatsApp ou e-mail pour
-            lancer la fabrication.
+            {t('track.proof.text')}
           </AlertDescription>
         </Alert>
       )}
       {order.trackingNumber && (
         <Alert className="border-gold/60 bg-accent text-accent-foreground">
           <Package className="h-4 w-4" />
-          <AlertTitle>Colis expédié</AlertTitle>
+          <AlertTitle>{t('track.shipped.title')}</AlertTitle>
           <AlertDescription>
-            Numéro de suivi transporteur : <span className="font-mono font-bold">{order.trackingNumber}</span>
+            {t('track.shipped.tracking')} <span className="font-mono font-bold">{order.trackingNumber}</span>
           </AlertDescription>
         </Alert>
       )}
@@ -119,33 +120,33 @@ function TrackResult({ order, settings }: { order: OrderDTO; settings: SettingsD
       {/* Délais */}
       <Card>
         <CardContent className="p-5 sm:p-6">
-          <h2 className="font-display text-lg font-semibold">Délais</h2>
+          <h2 className="font-display text-lg font-semibold">{t('track.delays.title')}</h2>
           <dl className="mt-3 grid gap-3 sm:grid-cols-3">
             <div className="rounded-md bg-secondary p-3">
               <dt className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Hammer className="h-3.5 w-3.5 text-primary" /> Fabrication
+                <Hammer className="h-3.5 w-3.5 text-primary" /> {t('track.fabrication')}
               </dt>
               <dd className="mt-1 text-sm font-semibold">
-                {order.fabricationDays > 0 ? `${order.fabricationDays} j` : '—'}
+                {order.fabricationDays > 0 ? t('track.days.short', { n: order.fabricationDays }) : '—'}
               </dd>
             </div>
             <div className="rounded-md bg-secondary p-3">
               <dt className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Truck className="h-3.5 w-3.5 text-primary" /> Transport
+                <Truck className="h-3.5 w-3.5 text-primary" /> {t('track.transport')}
               </dt>
               <dd className="mt-1 text-sm font-semibold">
-                {delayLabel(order.shippingDaysMin, order.shippingDaysMax)}
+                {delayLabel(order.shippingDaysMin, order.shippingDaysMax, lang)}
               </dd>
             </div>
             <div className="rounded-md bg-secondary p-3">
               <dt className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Clock className="h-3.5 w-3.5 text-primary" /> Total estimé
+                <Clock className="h-3.5 w-3.5 text-primary" /> {t('track.totalEst')}
               </dt>
-              <dd className="mt-1 text-sm font-semibold text-primary">{totalDays} j environ</dd>
+              <dd className="mt-1 text-sm font-semibold text-primary">{t('track.daysAbout', { n: totalDays })}</dd>
             </div>
           </dl>
           <p className="mt-3 text-xs text-muted-foreground">
-            Total estimé = fabrication + préparation (1 à 2 jours) + transport. Estimation indicative.
+            {t('track.delays.note')}
           </p>
         </CardContent>
       </Card>
@@ -153,7 +154,7 @@ function TrackResult({ order, settings }: { order: OrderDTO; settings: SettingsD
       {/* Articles */}
       <Card>
         <CardContent className="p-5 sm:p-6">
-          <h2 className="font-display text-lg font-semibold">Vos articles</h2>
+          <h2 className="font-display text-lg font-semibold">{t('track.items.title')}</h2>
           <div className="mt-4 space-y-3">
             {order.items.map((item) => (
               <div key={item.id} className="flex flex-col gap-3 rounded-md border p-3 sm:flex-row">
@@ -168,7 +169,7 @@ function TrackResult({ order, settings }: { order: OrderDTO; settings: SettingsD
                     <p className="font-bold text-primary">{formatXOF(item.lineTotal)}</p>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Quantité : {item.quantity} · Prix unitaire :{' '}
+                    {t('track.qty')} {item.quantity} · {t('track.unitPrice')}{' '}
                     {formatXOF(item.unitBasePrice + item.unitVariantPrice + item.unitCustomizationPrice)}
                   </p>
                   <div className="mt-2">
@@ -190,7 +191,7 @@ function TrackResult({ order, settings }: { order: OrderDTO; settings: SettingsD
       {/* Livraison + totaux */}
       <Card>
         <CardContent className="p-5 sm:p-6">
-          <h2 className="font-display text-lg font-semibold">Livraison et montants</h2>
+          <h2 className="font-display text-lg font-semibold">{t('track.delivery.title')}</h2>
           <div className="mt-3 flex items-start gap-2 text-sm">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <div>
@@ -201,14 +202,14 @@ function TrackResult({ order, settings }: { order: OrderDTO; settings: SettingsD
               {addressLine && <p className="text-muted-foreground">{addressLine}</p>}
               {order.deliveryInstructions && (
                 <p className="mt-1 italic text-muted-foreground">
-                  Instructions : « {order.deliveryInstructions} »
+                  {t('track.instructions', { text: order.deliveryInstructions })}
                 </p>
               )}
             </div>
           </div>
           {paymentLabel && (
             <p className="mt-3 text-sm text-muted-foreground">
-              Mode de paiement : <span className="font-medium text-foreground">{paymentLabel}</span>
+              {t('track.paymentMethod')} <span className="font-medium text-foreground">{paymentLabel}</span>
             </p>
           )}
           <Separator className="my-4" />
@@ -216,33 +217,33 @@ function TrackResult({ order, settings }: { order: OrderDTO; settings: SettingsD
             {order.customizationTotal > 0 ? (
               <>
                 <div className="flex justify-between">
-                  <dt className="text-muted-foreground">Sous-total articles</dt>
+                  <dt className="text-muted-foreground">{t('cart.subtotal')}</dt>
                   <dd>{formatXOF(order.subtotal - order.customizationTotal)}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-muted-foreground">Personnalisation</dt>
+                  <dt className="text-muted-foreground">{t('cart.customization')}</dt>
                   <dd>{formatXOF(order.customizationTotal)}</dd>
                 </div>
               </>
             ) : (
               <div className="flex justify-between">
-                <dt className="text-muted-foreground">Sous-total</dt>
+                <dt className="text-muted-foreground">{t('track.subtotal')}</dt>
                 <dd>{formatXOF(order.subtotal)}</dd>
               </div>
             )}
             {order.discount > 0 && (
               <div className="flex justify-between text-emerald-700">
-                <dt>Remise {order.promoCode ? `(${order.promoCode})` : ''}</dt>
+                <dt>{t('track.discount')} {order.promoCode ? `(${order.promoCode})` : ''}</dt>
                 <dd>- {formatXOF(order.discount)}</dd>
               </div>
             )}
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">Livraison</dt>
-              <dd>{order.shippingPrice === 0 ? 'Gratuite' : formatXOF(order.shippingPrice)}</dd>
+              <dt className="text-muted-foreground">{t('co.shipping')}</dt>
+              <dd>{order.shippingPrice === 0 ? t('track.freeShip') : formatXOF(order.shippingPrice)}</dd>
             </div>
             <Separator className="my-2" />
             <div className="flex items-baseline justify-between">
-              <dt className="font-display text-base font-semibold">Total</dt>
+              <dt className="font-display text-base font-semibold">{t('common.total')}</dt>
               <dd className="font-display text-xl font-bold text-primary">{formatXOF(order.total)}</dd>
             </div>
           </dl>
@@ -252,7 +253,7 @@ function TrackResult({ order, settings }: { order: OrderDTO; settings: SettingsD
       {/* Chronologie */}
       <Card>
         <CardContent className="p-5 sm:p-6">
-          <h2 className="font-display text-lg font-semibold">Chronologie</h2>
+          <h2 className="font-display text-lg font-semibold">{t('track.timeline')}</h2>
           <div className="mt-4">
             <OrderTimeline events={order.events} currentStatus={order.status} />
           </div>
@@ -265,29 +266,29 @@ function TrackResult({ order, settings }: { order: OrderDTO; settings: SettingsD
           <Button variant="outline" className="h-11" asChild>
             <a
               href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
-                `Bonjour Alixco Luxe, je souhaite des informations sur ma commande ${order.number}.`
+                t('track.wa.message', { number: order.number })
               )}`}
               target="_blank"
               rel="noopener noreferrer"
             >
               <MessageCircle className="h-4 w-4" />
-              Poser une question via WhatsApp
+              {t('track.askWa')}
             </a>
           </Button>
         ) : settings?.contactEmail ? (
           <Button variant="outline" className="h-11" asChild>
             <a
               href={`mailto:${settings.contactEmail}?subject=${encodeURIComponent(
-                `Suivi commande ${order.number}`
+                t('track.mail.subject', { number: order.number })
               )}`}
             >
               <Mail className="h-4 w-4" />
-              Nous écrire par e-mail
+              {t('track.mail.cta')}
             </a>
           </Button>
         ) : null}
         <Button variant="ghost" className="h-11" asChild>
-          <Link to="/compte">Mon espace client</Link>
+          <Link to="/compte">{t('track.account')}</Link>
         </Button>
       </div>
     </div>
@@ -295,6 +296,7 @@ function TrackResult({ order, settings }: { order: OrderDTO; settings: SettingsD
 }
 
 export function TrackView({ initialNumber }: { initialNumber?: string }) {
+  const { t, lang } = useI18n()
   const hydrated = useHydrated()
   const initial = initialNumber || ''
   const [lastInitial, setLastInitial] = useState(initial)
@@ -351,7 +353,7 @@ export function TrackView({ initialNumber }: { initialNumber?: string }) {
     const number = numberInput.trim().toUpperCase()
     const contact = contactInput.trim()
     if (!number || !contact) {
-      const msg = 'Veuillez saisir votre numéro de commande et le téléphone ou l’e-mail utilisés lors de la commande.'
+      const msg = t('track.error.missing')
       setInlineError(msg)
       toast.error(msg)
       return
@@ -368,10 +370,10 @@ export function TrackView({ initialNumber }: { initialNumber?: string }) {
       } catch {
         /* localStorage indisponible : la recherche manuelle reste fonctionnelle */
       }
-      toast.success(`Commande ${number} trouvée.`)
+      toast.success(t('track.found', { number }))
     } catch (err) {
       setOrder(null)
-      const msg = err instanceof ApiError ? err.message : 'Recherche impossible. Veuillez réessayer.'
+      const msg = err instanceof ApiError ? err.message : t('track.error.search')
       setInlineError(msg)
       toast.error(msg)
     } finally {
@@ -382,19 +384,19 @@ export function TrackView({ initialNumber }: { initialNumber?: string }) {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 lg:py-14">
       <header className="text-center">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Suivi en ligne</p>
-        <h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">Suivre ma commande</h1>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">{t('track.overline')}</p>
+        <h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">{t('nav.track')}</h1>
         <p className="mx-auto mt-2 max-w-lg text-sm text-muted-foreground">
-          Saisissez votre numéro de commande et le téléphone ou l&apos;e-mail utilisés lors de la commande.
+          {t('track.subtitle')}
         </p>
       </header>
 
       {/* Formulaire de recherche */}
       <Card className="mx-auto mt-8 w-full max-w-xl">
         <CardContent className="p-5 sm:p-6">
-          <form onSubmit={search} className="space-y-4" aria-label="Recherche de commande">
+          <form onSubmit={search} className="space-y-4" aria-label={t('track.form.aria')}>
             <div>
-              <Label htmlFor="tr-number">Numéro de commande</Label>
+              <Label htmlFor="tr-number">{t('track.number')}</Label>
               <Input
                 id="tr-number"
                 className="mt-1 font-mono uppercase"
@@ -405,7 +407,7 @@ export function TrackView({ initialNumber }: { initialNumber?: string }) {
               />
             </div>
             <div>
-              <Label htmlFor="tr-contact">Téléphone ou e-mail utilisé lors de la commande</Label>
+              <Label htmlFor="tr-contact">{t('track.contact')}</Label>
               <Input
                 id="tr-contact"
                 className="mt-1"
@@ -417,13 +419,13 @@ export function TrackView({ initialNumber }: { initialNumber?: string }) {
             </div>
             {inlineError && (
               <Alert variant="destructive" role="alert">
-                <AlertTitle>Recherche impossible</AlertTitle>
+                <AlertTitle>{t('track.error.title')}</AlertTitle>
                 <AlertDescription>{inlineError}</AlertDescription>
               </Alert>
             )}
             <Button type="submit" className="h-11 w-full sm:w-auto" disabled={loading}>
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-              Suivre
+              {t('track.submit')}
             </Button>
           </form>
         </CardContent>
@@ -434,10 +436,9 @@ export function TrackView({ initialNumber }: { initialNumber?: string }) {
           <CardContent className="flex items-start gap-3 p-5">
             <PackageSearch className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
             <div className="text-sm leading-relaxed text-muted-foreground">
-              <p className="font-semibold text-foreground">Où trouver mon numéro ?</p>
+              <p className="font-semibold text-foreground">{t('track.help.title')}</p>
               <p className="mt-1">
-                Il figure sur votre page de confirmation, dans les e-mails de l&apos;atelier et dans votre
-                espace client (rubrique Mes commandes) si vous étiez connecté(e) au moment de la commande.
+                {t('track.help.text')}
               </p>
             </div>
           </CardContent>

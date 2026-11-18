@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { api, ApiError } from '@/lib/api'
 import { Link } from '@/lib/router'
 import { CUSTOM_REQUEST_TYPES } from '@/lib/constants'
+import { useI18n } from '@/lib/i18n'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -74,35 +75,37 @@ const BUDGETS = [
 
 const MAX_PHOTOS = 6
 
-const STEPS: { icon: typeof PenLine; title: string; text: string }[] = [
+const STEPS: { icon: typeof PenLine; titleKey: string; textKey: string }[] = [
   {
     icon: PenLine,
-    title: 'Décrivez votre projet',
-    text: 'Idée, budget, dimensions, photos d\'inspiration : plus vous êtes précis, plus le devis sera juste.',
+    titleKey: 'cr.step1.title',
+    textKey: 'cr.step1.text',
   },
   {
     icon: MessageCircle,
-    title: 'Réponse de l\'atelier sous 48 h ouvrées',
-    text: 'Vous recevez une proposition créative détaillée, accompagnée d\'un devis et d\'un délai de réalisation.',
+    titleKey: 'cr.step2.title',
+    textKey: 'cr.step2.text',
   },
   {
     icon: Hammer,
-    title: 'Vous validez, nous créons',
-    text: 'Après votre accord, votre création est réalisée à la main dans notre atelier, puis expédiée.',
+    titleKey: 'cr.step3.title',
+    textKey: 'cr.step3.text',
   },
 ]
 
 function validateForm(f: FormState): Record<string, string> {
+  /* Les valeurs sont des clés de traduction (affichées via t()). */
   const errors: Record<string, string> = {}
-  if (!f.name.trim()) errors.name = 'Votre nom est requis.'
-  if (!f.phone.trim()) errors.phone = 'Votre téléphone est requis.'
-  if (!EMAIL_RE.test(f.email.trim())) errors.email = 'Saisissez une adresse e-mail valide.'
-  if (!f.type) errors.type = 'Choisissez un type de création.'
-  if (f.description.trim().length < 20) errors.description = 'Décrivez votre projet en 20 caractères minimum.'
+  if (!f.name.trim()) errors.name = 'cr.err.name'
+  if (!f.phone.trim()) errors.phone = 'cr.err.phone'
+  if (!EMAIL_RE.test(f.email.trim())) errors.email = 'cr.err.email'
+  if (!f.type) errors.type = 'cr.err.type'
+  if (f.description.trim().length < 20) errors.description = 'cr.err.description'
   return errors
 }
 
 export function CustomRequestView() {
+  const { t } = useI18n()
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [attempted, setAttempted] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -144,11 +147,11 @@ export function CustomRequestView() {
   const addLink = () => {
     const url = linkInput.trim()
     if (!/^https?:\/\/.+/i.test(url)) {
-      toast.error('Veuillez saisir une URL valide, commençant par http(s)://.')
+      toast.error(t('cr.err.url'))
       return
     }
     if (inspoLinks.includes(url)) {
-      toast.warning('Ce lien a déjà été ajouté.')
+      toast.warning(t('cr.err.dupeLink'))
       return
     }
     setInspoLinks((l) => [...l, url])
@@ -161,12 +164,12 @@ export function CustomRequestView() {
     if (!picked.length) return
     const room = MAX_PHOTOS - files.length
     if (room <= 0) {
-      toast.error(`Limite de ${MAX_PHOTOS} photos atteinte.`)
+      toast.error(t('cr.err.photoLimit', { n: MAX_PHOTOS }))
       return
     }
     const selected = picked.slice(0, room)
     if (picked.length > room) {
-      toast.warning(`Limite de ${MAX_PHOTOS} photos : ${picked.length - room} fichier(s) ignoré(s).`)
+      toast.warning(t('cr.err.photoSkipped', { n: MAX_PHOTOS, skipped: picked.length - room }))
     }
     setUploading(true)
     Promise.all(
@@ -177,7 +180,7 @@ export function CustomRequestView() {
           .post<{ url: string }>('/api/upload', fd)
           .then((res) => res.url)
           .catch((err) => {
-            toast.error(err instanceof ApiError ? err.message : `Import impossible : ${file.name}`)
+            toast.error(err instanceof ApiError ? err.message : t('cr.err.upload', { name: file.name }))
             return null
           })
       })
@@ -195,7 +198,7 @@ export function CustomRequestView() {
     const errors = validateForm(form)
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) {
-      toast.error('Veuillez corriger les champs indiqués.')
+      toast.error(t('cr.err.fix'))
       return
     }
     setSubmitting(true)
@@ -215,11 +218,11 @@ export function CustomRequestView() {
       })
       .then((res) => {
         setSuccess({ id: res.id, message: res.message })
-        toast.success('Votre demande a été envoyée à l\'atelier.')
+        toast.success(t('cr.sent.toast'))
         window.scrollTo({ top: 0, behavior: 'smooth' })
       })
       .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : 'Envoi impossible. Veuillez réessayer.'
+        const msg = err instanceof ApiError ? err.message : t('cr.err.send')
         setInlineError(msg)
         toast.error(msg)
       })
@@ -231,10 +234,10 @@ export function CustomRequestView() {
     try {
       navigator.clipboard
         .writeText(success.id)
-        .then(() => toast.success('Référence copiée.'))
-        .catch(() => toast.error('Copie impossible sur ce navigateur.'))
+        .then(() => toast.success(t('cr.ref.copied')))
+        .catch(() => toast.error(t('conf.copyError')))
     } catch {
-      toast.error('Copie impossible sur ce navigateur.')
+      toast.error(t('conf.copyError'))
     }
   }
 
@@ -247,19 +250,19 @@ export function CustomRequestView() {
       {/* Hero */}
       <section className="bg-noir text-ivory">
         <div className="mx-auto w-full max-w-3xl px-4 py-12 text-center sm:px-6 sm:py-16">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold">Atelier Alixco Luxe</p>
-          <h1 className="mt-3 font-display text-3xl font-bold sm:text-5xl">Créons ensemble votre idée</h1>
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold">{t('cr.overline')}</p>
+          <h1 className="mt-3 font-display text-3xl font-bold sm:text-5xl">{t('footer.shop.custom')}</h1>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-ivory/75 sm:text-base">
-            Tous les projets ne figurent pas au catalogue… décrivez votre idée, nous la réalisons.
+            {t('cr.subtitle')}
           </p>
         </div>
       </section>
 
       {/* Trois étapes */}
-      <section className="mx-auto w-full max-w-4xl px-4 pt-8 sm:px-6" aria-label="Comment ça se passe">
+      <section className="mx-auto w-full max-w-4xl px-4 pt-8 sm:px-6" aria-label={t('cr.steps.aria')}>
         <ol className="grid gap-4 sm:grid-cols-3">
-          {STEPS.map(({ icon: Icon, title, text }, i) => (
-            <li key={title}>
+          {STEPS.map(({ icon: Icon, titleKey, textKey }, i) => (
+            <li key={titleKey}>
               <Card className="h-full">
                 <CardContent className="p-5">
                   <div className="flex items-center gap-3">
@@ -267,11 +270,11 @@ export function CustomRequestView() {
                       <Icon className="h-5 w-5" />
                     </span>
                     <span className="font-display text-sm font-bold text-muted-foreground">
-                      Étape {i + 1}
+                      {t('home.how.step', { n: i + 1 })}
                     </span>
                   </div>
-                  <p className="mt-3 font-semibold">{title}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+                  <p className="mt-3 font-semibold">{t(titleKey)}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{t(textKey)}</p>
                 </CardContent>
               </Card>
             </li>
@@ -287,12 +290,12 @@ export function CustomRequestView() {
               <span className="flex h-16 w-16 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50">
                 <CheckCircle2 className="h-9 w-9 text-emerald-600" />
               </span>
-              <h2 className="mt-4 font-display text-2xl font-bold">Demande transmise à l&apos;atelier</h2>
+              <h2 className="mt-4 font-display text-2xl font-bold">{t('cr.success.title')}</h2>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">{success.message}</p>
 
               <div className="mt-6 flex w-full max-w-sm items-center justify-between gap-3 rounded-md border border-dashed border-gold bg-accent/50 px-4 py-3">
                 <div className="min-w-0 text-left">
-                  <p className="text-xs text-muted-foreground">Référence de votre demande</p>
+                  <p className="text-xs text-muted-foreground">{t('cr.success.refLabel')}</p>
                   <p className="truncate font-mono text-sm font-bold">{success.id}</p>
                 </div>
                 <Button
@@ -300,32 +303,32 @@ export function CustomRequestView() {
                   variant="outline"
                   className="h-11 w-11 shrink-0"
                   onClick={copyReference}
-                  aria-label="Copier la référence"
+                  aria-label={t('cr.success.copyAria')}
                 >
                   <Copy className="h-4 w-4" />
                 </Button>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                Conservez cette référence : elle permet à l&apos;atelier de retrouver votre demande.
+                {t('cr.success.refNote')}
               </p>
 
               <div className="mt-6 flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-center">
                 <Button className="h-11" asChild>
                   <Link to="/">
                     <ShoppingBag className="h-4 w-4" />
-                    Retour à la boutique
+                    {t('conf.backToShop')}
                   </Link>
                 </Button>
                 <Button variant="outline" className="h-11" asChild>
                   <Link to="/suivi">
                     <PackageSearch className="h-4 w-4" />
-                    Suivre
+                    {t('track.submit')}
                   </Link>
                 </Button>
                 <Button variant="ghost" className="h-11" asChild>
                   <Link to="/info/contact">
                     <Mail className="h-4 w-4" />
-                    Nous contacter
+                    {t('cr.contact')}
                   </Link>
                 </Button>
               </div>
@@ -334,16 +337,16 @@ export function CustomRequestView() {
         ) : (
           <Card>
             <CardContent className="p-5 sm:p-6">
-              <h2 className="font-display text-xl font-semibold">Décrivez votre projet</h2>
+              <h2 className="font-display text-xl font-semibold">{t('cr.step1.title')}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Champs marqués d&apos;un * obligatoires — le reste affine votre devis.
+                {t('cr.form.hint')}
               </p>
 
-              <form onSubmit={submit} className="mt-5 space-y-5" aria-label="Demande de création sur mesure">
+              <form onSubmit={submit} className="mt-5 space-y-5" aria-label={t('cr.form.aria')}>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <Label htmlFor="cr-name">
-                      Nom et prénom <span aria-hidden className="text-red-700">*</span>
+                      {t('co.name.label')} <span aria-hidden className="text-red-700">*</span>
                     </Label>
                     <Input
                       id="cr-name"
@@ -354,13 +357,13 @@ export function CustomRequestView() {
                     />
                     {err('name') && (
                       <p className="mt-1 text-xs text-red-700" role="alert">
-                        {err('name')}
+                        {t(err('name'))}
                       </p>
                     )}
                   </div>
                   <div>
                     <Label htmlFor="cr-phone">
-                      Téléphone <span aria-hidden className="text-red-700">*</span>
+                      {t('co.missing.phone')} <span aria-hidden className="text-red-700">*</span>
                     </Label>
                     <Input
                       id="cr-phone"
@@ -373,7 +376,7 @@ export function CustomRequestView() {
                     />
                     {err('phone') && (
                       <p className="mt-1 text-xs text-red-700" role="alert">
-                        {err('phone')}
+                        {t(err('phone'))}
                       </p>
                     )}
                   </div>
@@ -381,7 +384,7 @@ export function CustomRequestView() {
 
                 <div>
                   <Label htmlFor="cr-email">
-                    E-mail <span aria-hidden className="text-red-700">*</span>
+                    {t('co.email.label')} <span aria-hidden className="text-red-700">*</span>
                   </Label>
                   <Input
                     id="cr-email"
@@ -389,42 +392,42 @@ export function CustomRequestView() {
                     className={`mt-1 ${hasErr('email') ? 'border-red-400' : ''}`}
                     value={form.email}
                     onChange={(e) => update({ email: e.target.value })}
-                    placeholder="vous@exemple.com"
+                    placeholder={t('acc.email.placeholder')}
                     autoComplete="email"
                   />
                   {err('email') && (
                     <p className="mt-1 text-xs text-red-700" role="alert">
-                      {err('email')}
+                      {t(err('email'))}
                     </p>
                   )}
                 </div>
 
                 <div>
                   <Label htmlFor="cr-type">
-                    Type de création <span aria-hidden className="text-red-700">*</span>
+                    {t('cr.type')} <span aria-hidden className="text-red-700">*</span>
                   </Label>
                   <Select value={form.type || undefined} onValueChange={(v) => update({ type: v })}>
                     <SelectTrigger id="cr-type" className={`mt-1 ${hasErr('type') ? 'border-red-400' : ''}`}>
-                      <SelectValue placeholder="Choisir un type de création" />
+                      <SelectValue placeholder={t('cr.type.placeholder')} />
                     </SelectTrigger>
                     <SelectContent>
-                      {CUSTOM_REQUEST_TYPES.map((t) => (
-                        <SelectItem key={t} value={t}>
-                          {t}
+                      {CUSTOM_REQUEST_TYPES.map((type) => (
+                        <SelectItem key={type} value={type}>
+                          {type}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   {err('type') && (
                     <p className="mt-1 text-xs text-red-700" role="alert">
-                      {err('type')}
+                      {t(err('type'))}
                     </p>
                   )}
                 </div>
 
                 <div>
                   <Label htmlFor="cr-description">
-                    Description du projet <span aria-hidden className="text-red-700">*</span>
+                    {t('cr.description')} <span aria-hidden className="text-red-700">*</span>
                   </Label>
                   <Textarea
                     id="cr-description"
@@ -432,23 +435,23 @@ export function CustomRequestView() {
                     className={`mt-1 ${hasErr('description') ? 'border-red-400' : ''}`}
                     value={form.description}
                     onChange={(e) => update({ description: e.target.value })}
-                    placeholder="Ex. : un bracelet en cuir gravé aux prénoms de mes deux enfants, couleur camel, fermeture dorée…"
+                    placeholder={t('cr.description.placeholder')}
                   />
                   <p
                     className={`mt-1 text-xs ${
                       form.description.trim().length < 20 ? 'text-red-700' : 'text-muted-foreground'
                     }`}
                   >
-                    {form.description.trim().length} caractères — minimum 20.
+                    {t('cr.chars', { n: form.description.trim().length })}
                   </p>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <Label htmlFor="cr-budget">Budget estimatif (optionnel)</Label>
+                    <Label htmlFor="cr-budget">{t('cr.budget')}</Label>
                     <Select value={form.budget || undefined} onValueChange={(v) => update({ budget: v })}>
                       <SelectTrigger id="cr-budget" className="mt-1">
-                        <SelectValue placeholder="Sélectionner une fourchette" />
+                        <SelectValue placeholder={t('cr.budget.placeholder')} />
                       </SelectTrigger>
                       <SelectContent>
                         {BUDGETS.map((b) => (
@@ -460,19 +463,19 @@ export function CustomRequestView() {
                     </Select>
                   </div>
                   <div>
-                    <Label htmlFor="cr-dimensions">Dimensions souhaitées (optionnel)</Label>
+                    <Label htmlFor="cr-dimensions">{t('cr.dimensions')}</Label>
                     <Input
                       id="cr-dimensions"
                       className="mt-1"
                       value={form.dimensions}
                       onChange={(e) => update({ dimensions: e.target.value })}
-                      placeholder="Ex. : 40 × 60 cm, tour de poignet 16 cm…"
+                      placeholder={t('cr.dimensions.placeholder')}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <Label htmlFor="cr-date">Date souhaitée (optionnel)</Label>
+                  <Label htmlFor="cr-date">{t('cr.date')}</Label>
                   <Input
                     id="cr-date"
                     type="date"
@@ -484,10 +487,9 @@ export function CustomRequestView() {
 
                 {/* Photos d'inspiration : liens + import de fichiers */}
                 <fieldset className="rounded-md border border-dashed p-4">
-                  <legend className="px-1 text-sm font-semibold">Photos d&apos;inspiration (optionnel)</legend>
+                  <legend className="px-1 text-sm font-semibold">{t('cr.photos.legend')}</legend>
                   <p className="text-xs text-muted-foreground">
-                    Ajoutez des liens ou importez jusqu&apos;à {MAX_PHOTOS} images (JPG, PNG, WebP ou GIF —
-                    5 Mo maximum par fichier).
+                    {t('cr.photos.hint', { n: MAX_PHOTOS })}
                   </p>
 
                   <div className="mt-3 flex gap-2">
@@ -500,24 +502,24 @@ export function CustomRequestView() {
                           addLink()
                         }
                       }}
-                      placeholder="URL d'une image d'inspiration"
+                      placeholder={t('cr.photos.urlPlaceholder')}
                       inputMode="url"
-                      aria-label="URL d'une image d'inspiration"
+                      aria-label={t('cr.photos.urlPlaceholder')}
                     />
                     <Button
                       type="button"
                       variant="outline"
                       className="h-11 shrink-0"
                       onClick={addLink}
-                      aria-label="Ajouter le lien"
+                      aria-label={t('cr.photos.addLinkAria')}
                     >
                       <Plus className="h-4 w-4" />
-                      Ajouter
+                      {t('cr.add')}
                     </Button>
                   </div>
 
                   {inspoLinks.length > 0 && (
-                    <ul className="mt-2 flex flex-wrap gap-2" aria-label="Liens d'inspiration ajoutés">
+                    <ul className="mt-2 flex flex-wrap gap-2" aria-label={t('cr.photos.linksAria')}>
                       {inspoLinks.map((url) => (
                         <li
                           key={url}
@@ -527,7 +529,7 @@ export function CustomRequestView() {
                           <button
                             type="button"
                             onClick={() => setInspoLinks((l) => l.filter((u) => u !== url))}
-                            aria-label="Retirer ce lien"
+                            aria-label={t('cr.photos.removeLink')}
                             className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-accent"
                           >
                             <X className="h-3.5 w-3.5" />
@@ -543,11 +545,11 @@ export function CustomRequestView() {
                         key={url}
                         className="relative h-20 w-20 overflow-hidden rounded-md border bg-secondary"
                       >
-                        <Image src={url} alt="Photo d'inspiration importée" fill sizes="80px" className="object-cover" />
+                        <Image src={url} alt={t('cr.photos.alt')} fill sizes="80px" className="object-cover" />
                         <button
                           type="button"
                           onClick={() => setFiles((f) => f.filter((u) => u !== url))}
-                          aria-label="Retirer cette photo"
+                          aria-label={t('cr.photos.removePhoto')}
                           className="absolute right-1 top-1 flex h-9 w-9 items-center justify-center rounded-full bg-noir/70 text-ivory"
                         >
                           <X className="h-4 w-4" />
@@ -566,7 +568,7 @@ export function CustomRequestView() {
                         ) : (
                           <ImagePlus className="h-5 w-5" />
                         )}
-                        <span className="text-[10px] font-medium">Ajouter</span>
+                        <span className="text-[10px] font-medium">{t('cr.add')}</span>
                       </label>
                     )}
                     <input
@@ -583,17 +585,17 @@ export function CustomRequestView() {
 
                 {inlineError && (
                   <Alert variant="destructive" role="alert">
-                    <AlertTitle>Envoi impossible</AlertTitle>
+                    <AlertTitle>{t('cr.err.sendTitle')}</AlertTitle>
                     <AlertDescription>{inlineError}</AlertDescription>
                   </Alert>
                 )}
 
                 <Button type="submit" className="h-12 w-full" disabled={submitting || uploading}>
                   {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                  Envoyer ma demande à l&apos;atelier
+                  {t('cr.submit')}
                 </Button>
                 <p className="text-center text-xs text-muted-foreground">
-                  Sans engagement — l&apos;atelier vous répond sous 48 h ouvrées avec une proposition et un devis.
+                  {t('cr.submit.note')}
                 </p>
               </form>
             </CardContent>

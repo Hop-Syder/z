@@ -1,0 +1,1079 @@
+     1→'use client'
+     2→
+     3→import { useEffect, useMemo, useState } from 'react'
+     4→import Image from 'next/image'
+     5→import { toast } from 'sonner'
+     6→import {
+     7→  AlertTriangle,
+     8→  Clock,
+     9→  Layers,
+    10→  Loader2,
+    11→  Maximize2,
+    12→  MessageCircle,
+    13→  Minus,
+    14→  PackageX,
+    15→  PenLine,
+    16→  Plus,
+    17→  RefreshCw,
+    18→  Ruler,
+    19→  Share2,
+    20→  ShoppingBag,
+    21→  Sparkles,
+    22→  Truck,
+    23→  Upload,
+    24→} from 'lucide-react'
+    25→import { Link } from '@/lib/router'
+    26→import { api, ApiError } from '@/lib/api'
+    27→import { AVAILABILITY } from '@/lib/constants'
+    28→import {
+    29→  computeCustomizationUnitPrice,
+    30→  computeVariantUnitPrice,
+    31→  validateOptionAnswers,
+    32→  validateVariantSelections,
+    33→} from '@/lib/pricing'
+    34→import { delayLabel, fontFamilyFor, formatDate, formatXOF } from '@/lib/format'
+    35→import { useCart } from '@/lib/store'
+    36→import { Badge } from '@/components/ui/badge'
+    37→import { Button } from '@/components/ui/button'
+    38→import {
+    39→  Dialog,
+    40→  DialogContent,
+    41→  DialogDescription,
+    42→  DialogHeader,
+    43→  DialogTitle,
+    44→} from '@/components/ui/dialog'
+    45→import { Input } from '@/components/ui/input'
+    46→import { Label } from '@/components/ui/label'
+    47→import {
+    48→  Select,
+    49→  SelectContent,
+    50→  SelectItem,
+    51→  SelectTrigger,
+    52→  SelectValue,
+    53→} from '@/components/ui/select'
+    54→import { Separator } from '@/components/ui/separator'
+    55→import { Skeleton } from '@/components/ui/skeleton'
+    56→import { Textarea } from '@/components/ui/textarea'
+    57→import { EmptyState } from '@/components/shop/empty-state'
+    58→import { ProductCard } from '@/components/shop/product-card'
+    59→import { SectionTitle } from '@/components/shop/section-title'
+    60→import { StarRating } from '@/components/shop/star-rating'
+    61→import type { OptionGroup, Product, ReviewDTO, SettingsDTO } from '@/lib/types'
+    62→
+    63→type ProductResponse = { product: Product; reviews: ReviewDTO[]; related: Product[] }
+    64→
+    65→const REQUIRED_BADGE_CLASSES = 'border-primary/50 px-2 py-0 text-[10px] text-primary'
+    66→
+    67→/** Construit la map id -> libellé pour le panier. */
+    68→function labelsOf(groups: { id: string; label: string }[]): Record<string, string> {
+    69→  return Object.fromEntries(groups.map((g) => [g.id, g.label]))
+    70→}
+    71→
+    72→export function ProductView({ slug }: { slug: string }) {
+    73→  const cart = useCart()
+    74→
+    75→  /* Données */
+    76→  const [data, setData] = useState<ProductResponse | null>(null)
+    77→  const [failed, setFailed] = useState(false)
+    78→  const [notFound, setNotFound] = useState(false)
+    79→  const [reloadKey, setReloadKey] = useState(0)
+    80→  const [settings, setSettings] = useState<SettingsDTO | null>(null)
+    81→
+    82→  /* Galerie et sélection */
+    83→  const [imageIndex, setImageIndex] = useState(0)
+    84→  const [zoomOpen, setZoomOpen] = useState(false)
+    85→  const [color, setColor] = useState('')
+    86→
+    87→  /* Configurateur */
+    88→  const [variantSelections, setVariantSelections] = useState<Record<string, string>>({})
+    89→  const [answers, setAnswers] = useState<Record<string, string>>({})
+    90→  const [uploading, setUploading] = useState<Record<string, boolean>>({})
+    91→  const [missing, setMissing] = useState<Record<string, boolean>>({})
+    92→  const [quantity, setQuantity] = useState(1)
+    93→
+    94→  /* Avis */
+    95→  const [reviewOpen, setReviewOpen] = useState(false)
+    96→  const [reviewName, setReviewName] = useState('')
+    97→  const [reviewRating, setReviewRating] = useState('5')
+    98→  const [reviewText, setReviewText] = useState('')
+    99→  const [reviewSending, setReviewSending] = useState(false)
+   100→
+   101→  /* Réinitialisation complète à chaque changement de produit
+   102→     (ajustement d'état pendant le rendu, sans useEffect). */
+   103→  const [lastSlug, setLastSlug] = useState(slug)
+   104→  if (lastSlug !== slug) {
+   105→    setLastSlug(slug)
+   106→    setData(null)
+   107→    setFailed(false)
+   108→    setNotFound(false)
+   109→    setImageIndex(0)
+   110→    setColor('')
+   111→    setVariantSelections({})
+   112→    setAnswers({})
+   113→    setMissing({})
+   114→    setQuantity(1)
+   115→  }
+   116→
+   117→  const loading = !data && !failed && !notFound
+   118→
+   119→  useEffect(() => {
+   120→    let cancelled = false
+   121→    api
+   122→      .get<ProductResponse>(`/api/products/${encodeURIComponent(slug)}`)
+   123→      .then((d) => {
+   124→        if (cancelled) return
+   125→        setData(d)
+   126→        setFailed(false)
+   127→        setNotFound(false)
+   128→      })
+   129→      .catch((err) => {
+   130→        if (cancelled) return
+   131→        if (err instanceof ApiError && err.status === 404) {
+   132→          setNotFound(true)
+   133→        } else {
+   134→          setFailed(true)
+   135→          toast.error(err instanceof ApiError ? err.message : 'Impossible de charger ce produit.')
+   136→        }
+   137→      })
+   138→    return () => {
+   139→      cancelled = true
+   140→    }
+   141→  }, [slug, reloadKey])
+   142→
+   143→  useEffect(() => {
+   144→    let cancelled = false
+   145→    api
+   146→      .get<{ settings: SettingsDTO }>('/api/settings')
+   147→      .then((d) => {
+   148→        if (!cancelled) setSettings(d.settings)
+   149→      })
+   150→      .catch(() => undefined)
+   151→    return () => {
+   152→      cancelled = true
+   153→    }
+   154→  }, [])
+   155→
+   156→  const product = data?.product ?? null
+   157→  const reviews = data?.reviews ?? []
+   158→  const related = data?.related ?? []
+   159→  const images = product?.images ?? []
+   160→  const currentImage = images[imageIndex] || images[0] || ''
+   161→
+   162→  /* Prix temps réel */
+   163→  const customizationUnit = useMemo(
+   164→    () => (product ? computeCustomizationUnitPrice(product.optionsConfig, answers) : 0),
+   165→    [product, answers]
+   166→  )
+   167→  const variantUnit = useMemo(
+   168→    () => (product ? computeVariantUnitPrice(product.variants, variantSelections) : 0),
+   169→    [product, variantSelections]
+   170→  )
+   171→  const totalUnit = (product?.basePrice ?? 0) + customizationUnit + variantUnit
+   172→
+   173→  /* Aperçu temps réel */
+   174→  const previewGroup = product?.optionsConfig.find(
+   175→    (g) => g.showPreview && (g.type === 'text' || g.type === 'textarea')
+   176→  )
+   177→  const previewValue = previewGroup ? (answers[previewGroup.id] || '').trim() : ''
+   178→  const policeGroup = product?.optionsConfig.find(
+   179→    (g) =>
+   180→      g.type === 'select' &&
+   181→      (g.id.toLowerCase().includes('police') || g.label.toLowerCase().includes('police'))
+   182→  )
+   183→  const previewFontFamily = fontFamilyFor(policeGroup ? answers[policeGroup.id] : undefined)
+   184→  const previewColor = previewGroup?.previewDefaults?.color || '#C9A227'
+   185→
+   186→  /* Handlers configurateur */
+   187→  const setAnswer = (id: string, value: string) => {
+   188→    setAnswers((a) => ({ ...a, [id]: value }))
+   189→    setMissing((m) => (m[id] ? { ...m, [id]: false } : m))
+   190→  }
+   191→
+   192→  const setVariant = (id: string, value: string) => {
+   193→    setVariantSelections((s) => ({ ...s, [id]: value }))
+   194→    setMissing((m) => (m[`v_${id}`] ? { ...m, [`v_${id}`]: false } : m))
+   195→  }
+   196→
+   197→  const handleUpload = async (g: OptionGroup, file: File) => {
+   198→    if (!file.type.startsWith('image/')) {
+   199→      toast.error('Veuillez importer un fichier image (JPG, PNG, WebP ou GIF).')
+   200→      return
+   201→    }
+   202→    if (file.size > 5 * 1024 * 1024) {
+   203→      toast.error('Fichier trop volumineux (5 Mo maximum).')
+   204→      return
+   205→    }
+   206→    setUploading((u) => ({ ...u, [g.id]: true }))
+   207→    try {
+   208→      const fd = new FormData()
+   209→      fd.append('file', file)
+   210→      const res = await api.post<{ url: string }>('/api/upload', fd)
+   211→      setAnswer(g.id, res.url)
+   212→      toast.success('Image importée avec succès.')
+   213→    } catch (err) {
+   214→      toast.error(err instanceof ApiError ? err.message : "Échec de l'import de l'image. Veuillez réessayer.")
+   215→    } finally {
+   216→      setUploading((u) => ({ ...u, [g.id]: false }))
+   217→    }
+   218→  }
+   219→
+   220→  const handleAddToCart = () => {
+   221→    if (!product) return
+   222→    const errors = [
+   223→      ...validateVariantSelections(product.variants, variantSelections),
+   224→      ...validateOptionAnswers(product.optionsConfig, answers),
+   225→    ]
+   226→    if (errors.length > 0) {
+   227→      toast.error(errors[0])
+   228→      const nextMissing: Record<string, boolean> = {}
+   229→      for (const g of product.variants) {
+   230→        if (g.required !== false && !variantSelections[g.id]) nextMissing[`v_${g.id}`] = true
+   231→      }
+   232→      for (const g of product.optionsConfig) {
+   233→        if (g.required && !(answers[g.id] || '').trim()) nextMissing[g.id] = true
+   234→      }
+   235→      setMissing(nextMissing)
+   236→      return
+   237→    }
+   238→    setMissing({})
+   239→    // Libellés lisibles pour l'affichage (panier, commande, suivi)
+   240→    const variantDisplay: Record<string, string> = {}
+   241→    for (const g of product.variants) {
+   242→      const choice = g.choices.find((c) => c.value === variantSelections[g.id])
+   243→      if (choice) variantDisplay[g.id] = choice.priceDelta
+   244→        ? `${choice.label} (+ ${choice.priceDelta} FCFA)`
+   245→        : choice.label
+   246→    }
+   247→    const optionDisplay: Record<string, string> = {}
+   248→    for (const g of product.optionsConfig) {
+   249→      const raw = (answers[g.id] || '').trim()
+   250→      if (!raw) continue
+   251→      const choice = g.choices?.find((c) => c.value === raw)
+   252→      if (choice) {
+   253→        optionDisplay[g.id] = choice.priceDelta
+   254→          ? `${choice.label} (+ ${choice.priceDelta} FCFA)`
+   255→          : choice.label
+   256→      } else {
+   257→        optionDisplay[g.id] = raw
+   258→      }
+   259→    }
+   260→    cart.add({
+   261→      productId: product.id,
+   262→      slug: product.slug,
+   263→      name: product.name,
+   264→      image: product.images[0] || '',
+   265→      basePrice: product.basePrice,
+   266→      availability: product.availability,
+   267→      fabricationDays: product.fabricationDays,
+   268→      variantSelections,
+   269→      optionAnswers: answers,
+   270→      variantLabels: labelsOf(product.variants),
+   271→      optionLabels: labelsOf(product.optionsConfig),
+   272→      variantDisplay,
+   273→      optionDisplay,
+   274→      customizationUnitPrice: customizationUnit + variantUnit,
+   275→      quantity,
+   276→      ...(color ? { color } : {}),
+   277→    })
+   278→    toast.success('Votre création a été ajoutée au panier')
+   279→    window.location.hash = '/panier'
+   280→  }
+   281→
+   282→  const handleShare = () => {
+   283→    if (!navigator.clipboard) {
+   284→      toast.error('Le partage n\'est pas disponible sur ce navigateur.')
+   285→      return
+   286→    }
+   287→    navigator.clipboard
+   288→      .writeText(window.location.href)
+   289→      .then(() => toast.success('Lien copié dans le presse-papiers.'))
+   290→      .catch(() => toast.error('Impossible de copier le lien.'))
+   291→  }
+   292→
+   293→  const handleReviewSubmit = async (e: React.FormEvent) => {
+   294→    e.preventDefault()
+   295→    if (!product || reviewSending) return
+   296→    setReviewSending(true)
+   297→    try {
+   298→      const res = await api.post<{ ok: boolean; message: string }>('/api/reviews', {
+   299→        productId: product.id,
+   300→        name: reviewName.trim(),
+   301→        rating: Number(reviewRating) || 5,
+   302→        text: reviewText.trim(),
+   303→      })
+   304→      toast.success(res.message)
+   305→      setReviewOpen(false)
+   306→      setReviewName('')
+   307→      setReviewRating('5')
+   308→      setReviewText('')
+   309→    } catch (err) {
+   310→      toast.error(err instanceof ApiError ? err.message : "Impossible d'envoyer votre avis.")
+   311→    } finally {
+   312→      setReviewSending(false)
+   313→    }
+   314→  }
+   315→
+   316→  const retry = () => setReloadKey((k) => k + 1)
+   317→  const avail = product ? AVAILABILITY[product.availability] : undefined
+   318→
+   319→  return (
+   320→    <div className="flex flex-col">
+   321→      {/* Chargement */}
+   322→      {loading && (
+   323→        <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:py-10">
+   324→          <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
+   325→            <Skeleton className="aspect-square w-full rounded-xl" />
+   326→            <div className="space-y-4">
+   327→              <Skeleton className="h-4 w-32" />
+   328→              <Skeleton className="h-9 w-3/4" />
+   329→              <Skeleton className="h-8 w-40" />
+   330→              <Skeleton className="h-4 w-full" />
+   331→              <Skeleton className="h-4 w-2/3" />
+   332→              <Skeleton className="h-28 w-full" />
+   333→              <Skeleton className="h-12 w-full" />
+   334→            </div>
+   335→          </div>
+   336→        </div>
+   337→      )}
+   338→
+   339→      {/* Produit introuvable */}
+   340→      {notFound && (
+   341→        <div className="mx-auto w-full max-w-3xl px-4 py-16">
+   342→          <EmptyState
+   343→            icon={PackageX}
+   344→            title="Produit introuvable"
+   345→            description="Cette création n'existe plus ou le lien est incorrect. Découvrez nos autres créations dans le catalogue."
+   346→            actionLabel="Retour au catalogue"
+   347→            actionTo="/catalogue"
+   348→          />
+   349→        </div>
+   350→      )}
+   351→
+   352→      {/* Erreur réseau */}
+   353→      {failed && (
+   354→        <div className="mx-auto flex w-full max-w-md flex-col items-center px-4 py-16 text-center">
+   355→          <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-accent">
+   356→            <AlertTriangle className="h-7 w-7 text-primary" aria-hidden="true" />
+   357→          </span>
+   358→          <h1 className="font-display text-lg font-semibold">Impossible de charger ce produit</h1>
+   359→          <p className="mt-1 text-sm text-muted-foreground">
+   360→            Vérifiez votre connexion internet puis réessayez.
+   361→          </p>
+   362→          <Button onClick={retry} className="mt-5 h-11">
+   363→            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+   364→            Réessayer
+   365→          </Button>
+   366→        </div>
+   367→      )}
+   368→
+   369→      {product && (
+   370→        <>
+   371→          <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:py-10">
+   372→            <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
+   373→              {/* A. GALERIE */}
+   374→              <div className="flex flex-col gap-3 lg:sticky lg:top-24 lg:self-start">
+   375→                <div className="relative aspect-square overflow-hidden rounded-xl border bg-secondary">
+   376→                  {currentImage ? (
+   377→                    <Image
+   378→                      src={currentImage}
+   379→                      alt={`${product.name} — visuel principal`}
+   380→                      fill
+   381→                      priority
+   382→                      sizes="(max-width: 1024px) 100vw, 50vw"
+   383→                      className="object-cover"
+   384→                    />
+   385→                  ) : (
+   386→                    <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+   387→                      Aperçu à venir
+   388→                    </div>
+   389→                  )}
+   390→                  <div className="absolute left-3 top-3 flex flex-col gap-1">
+   391→                    {product.isNew && (
+   392→                      <Badge className="border-0 bg-primary text-primary-foreground">Nouveauté</Badge>
+   393→                    )}
+   394→                    {product.bestSeller && (
+   395→                      <Badge className="border-0 bg-noir text-amber-200">Meilleure vente</Badge>
+   396→                    )}
+   397→                    {product.customizable && (
+   398→                      <Badge className="border border-orange-200 bg-white/95 text-orange-700">
+   399→                        Personnalisable
+   400→                      </Badge>
+   401→                    )}
+   402→                  </div>
+   403→                  {currentImage && (
+   404→                    <button
+   405→                      type="button"
+   406→                      onClick={() => setZoomOpen(true)}
+   407→                      aria-label="Agrandir l'image du produit"
+   408→                      className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 shadow-sm transition hover:bg-white"
+   409→                    >
+   410→                      <Maximize2 className="h-4 w-4" aria-hidden="true" />
+   411→                    </button>
+   412→                  )}
+   413→                </div>
+   414→                {images.length > 1 && (
+   415→                  <div className="flex gap-2 overflow-x-auto pb-1">
+   416→                    {images.map((src, i) => (
+   417→                      <button
+   418→                        key={`${src}-${i}`}
+   419→                        type="button"
+   420→                        onClick={() => setImageIndex(i)}
+   421→                        aria-label={`Voir le visuel ${i + 1} de ${product.name}`}
+   422→                        aria-current={i === imageIndex ? 'true' : undefined}
+   423→                        className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition sm:h-20 sm:w-20 ${
+   424→                          i === imageIndex
+   425→                            ? 'border-primary opacity-100'
+   426→                            : 'border-transparent opacity-70 hover:opacity-100'
+   427→                        }`}
+   428→                      >
+   429→                        <Image
+   430→                          src={src}
+   431→                          alt={`${product.name} — visuel ${i + 1}`}
+   432→                          fill
+   433→                          sizes="(max-width: 640px) 64px, 80px"
+   434→                          className="object-cover"
+   435→                        />
+   436→                      </button>
+   437→                    ))}
+   438→                  </div>
+   439→                )}
+   440→              </div>
+   441→
+   442→              {/* B/C/D. INFOS + COULEURS + CONFIGURATEUR */}
+   443→              <div className="space-y-6">
+   444→                <div className="space-y-1">
+   445→                  {product.categorySlug && (
+   446→                    <Link
+   447→                      to={`/categorie/${product.categorySlug}`}
+   448→                      className="text-xs font-semibold uppercase tracking-[0.15em] text-primary hover:underline"
+   449→                    >
+   450→                      {product.categoryName}
+   451→                    </Link>
+   452→                  )}
+   453→                  <h1 className="font-display text-2xl font-bold leading-tight sm:text-3xl lg:text-4xl">
+   454→                    {product.name}
+   455→                  </h1>
+   456→                  {typeof product.rating === 'number' && (
+   457→                    <div className="mt-2 flex items-center gap-2">
+   458→                      <StarRating rating={product.rating} showValue />
+   459→                      {typeof product.reviewCount === 'number' && (
+   460→                        <span className="text-sm text-muted-foreground">
+   461→                          ({product.reviewCount} avis)
+   462→                        </span>
+   463→                      )}
+   464→                    </div>
+   465→                  )}
+   466→                  <p className="mt-3 text-2xl font-bold text-primary sm:text-3xl">
+   467→                    {product.customizable && (
+   468→                      <span className="mr-2 align-middle text-sm font-medium text-muted-foreground">
+   469→                        À partir de
+   470→                      </span>
+   471→                    )}
+   472→                    {formatXOF(product.basePrice)}
+   473→                  </p>
+   474→                  {product.shortDescription && (
+   475→                    <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+   476→                      {product.shortDescription}
+   477→                    </p>
+   478→                  )}
+   479→                </div>
+   480→
+   481→                {/* Disponibilité + délai */}
+   482→                {avail && (
+   483→                  <div className="flex flex-wrap items-center gap-2">
+   484→                    <Badge variant="outline" className={`${avail.badge} px-3 py-1`}>
+   485→                      {avail.label}
+   486→                    </Badge>
+   487→                    <span className="text-xs text-muted-foreground">{avail.description}</span>
+   488→                  </div>
+   489→                )}
+   490→                <div className="flex items-center gap-2 text-sm">
+   491→                  <Clock className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+   492→                  <span>
+   493→                    Délai de fabrication :{' '}
+   494→                    <strong>{delayLabel(product.fabricationDays, product.fabricationDays)}</strong>
+   495→                  </span>
+   496→                </div>
+   497→
+   498→                {/* C. COULEURS */}
+   499→                {product.colors.length > 0 && (
+   500→                  <div className="space-y-2">
+   501→                    <p className="text-sm font-semibold">
+   502→                      Couleur{product.colors.length > 1 ? 's' : ''}
+   503→                    </p>
+   504→                    <div className="flex flex-wrap gap-2">
+   505→                      {product.colors.map((c) => (
+   506→                        <button
+   507→                          key={c.value}
+   508→                          type="button"
+   509→                          onClick={() => setColor(c.value)}
+   510→                          aria-pressed={color === c.value}
+   511→                          className={`flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm transition-colors ${
+   512→                            color === c.value
+   513→                              ? 'border-primary bg-accent font-medium text-accent-foreground'
+   514→                              : 'border-border bg-card hover:border-primary/50'
+   515→                          }`}
+   516→                        >
+   517→                          <span
+   518→                            className="h-4 w-4 rounded-full border border-black/10"
+   519→                            style={{ backgroundColor: c.value }}
+   520→                            aria-hidden="true"
+   521→                          />
+   522→                          {c.label}
+   523→                        </button>
+   524→                      ))}
+   525→                    </div>
+   526→                  </div>
+   527→                )}
+   528→
+   529→                {/* D. CONFIGURATEUR */}
+   530→                {product.customizable && (
+   531→                  <div className="space-y-5 rounded-xl border bg-card p-4 sm:p-5">
+   532→                    <h2 className="font-display text-lg font-semibold">
+   533→                      Personnalisez votre création
+   534→                    </h2>
+   535→
+   536→                    {/* Aperçu temps réel */}
+   537→                    {previewGroup && (
+   538→                      <div className="space-y-2">
+   539→                        <p className="text-sm font-semibold">Aperçu en temps réel</p>
+   540→                        <div className="relative aspect-[4/3] overflow-hidden rounded-lg border bg-secondary">
+   541→                          {images[0] ? (
+   542→                            <Image
+   543→                              src={images[0]}
+   544→                              alt={`Aperçu de personnalisation : ${product.name}`}
+   545→                              fill
+   546→                              sizes="(max-width: 1024px) 100vw, 50vw"
+   547→                              className="object-cover"
+   548→                            />
+   549→                          ) : (
+   550→                            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+   551→                              Aperçu à venir
+   552→                            </div>
+   553→                          )}
+   554→                          {previewValue && (
+   555→                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-noir/70 to-transparent p-4 pt-10">
+   556→                              <p
+   557→                                className="text-center leading-snug"
+   558→                                style={{
+   559→                                  fontFamily: previewFontFamily,
+   560→                                  color: previewColor,
+   561→                                  textShadow: '0 1px 2px rgba(0,0,0,0.35)',
+   562→                                  fontSize: 'clamp(18px, 4vw, 32px)',
+   563→                                  wordBreak: 'break-word',
+   564→                                }}
+   565→                              >
+   566→                                {previewValue}
+   567→                              </p>
+   568→                            </div>
+   569→                          )}
+   570→                        </div>
+   571→                        <p className="rounded-lg bg-secondary px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+   572→                          Aperçu indicatif : la simulation ne garantit pas le rendu physique final.
+   573→                          Pour les créations complexes, l&apos;atelier peut vous envoyer une maquette
+   574→                          à valider avant fabrication.
+   575→                        </p>
+   576→                      </div>
+   577→                    )}
+   578→
+   579→                    {/* Variantes */}
+   580→                    {product.variants.length > 0 && (
+   581→                      <div className="space-y-4">
+   582→                        <h3 className="text-sm font-semibold uppercase tracking-[0.15em] text-muted-foreground">
+   583→                          Variantes
+   584→                        </h3>
+   585→                        {product.variants.map((g) => (
+   586→                          <div key={g.id} className="space-y-2">
+   587→                            <div className="flex items-center gap-2">
+   588→                              <Label htmlFor={`var-${g.id}`}>{g.label}</Label>
+   589→                              {g.required !== false && (
+   590→                                <Badge variant="outline" className={REQUIRED_BADGE_CLASSES}>
+   591→                                  Obligatoire
+   592→                                </Badge>
+   593→                              )}
+   594→                            </div>
+   595→                            <Select
+   596→                              value={variantSelections[g.id] || undefined}
+   597→                              onValueChange={(v) => setVariant(g.id, v)}
+   598→                            >
+   599→                              <SelectTrigger
+   600→                                id={`var-${g.id}`}
+   601→                                className={`h-11 w-full ${
+   602→                                  missing[`v_${g.id}`] ? 'border-destructive' : ''
+   603→                                }`}
+   604→                              >
+   605→                                <SelectValue placeholder="Choisir…" />
+   606→                              </SelectTrigger>
+   607→                              <SelectContent>
+   608→                                {g.choices.map((c) => (
+   609→                                  <SelectItem key={c.value} value={c.value}>
+   610→                                    <span className="flex items-center gap-2">
+   611→                                      {c.label}
+   612→                                      {c.priceDelta ? (
+   613→                                        <span className="text-xs font-medium text-primary">
+   614→                                          + {formatXOF(c.priceDelta)}
+   615→                                        </span>
+   616→                                      ) : null}
+   617→                                    </span>
+   618→                                  </SelectItem>
+   619→                                ))}
+   620→                              </SelectContent>
+   621→                            </Select>
+   622→                          </div>
+   623→                        ))}
+   624→                      </div>
+   625→                    )}
+   626→
+   627→                    {/* Options de personnalisation */}
+   628→                    {product.optionsConfig.length > 0 && (
+   629→                      <div className="space-y-4">
+   630→                        <h3 className="text-sm font-semibold uppercase tracking-[0.15em] text-muted-foreground">
+   631→                          Personnalisation
+   632→                        </h3>
+   633→                        {product.optionsConfig.map((g) => {
+   634→                          const errorBorder = missing[g.id] ? 'border-destructive' : ''
+   635→                          return (
+   636→                            <div key={g.id} className="space-y-2">
+   637→                              <div className="flex flex-wrap items-center gap-2">
+   638→                                <Label htmlFor={`opt-${g.id}`}>{g.label}</Label>
+   639→                                {g.required && (
+   640→                                  <Badge variant="outline" className={REQUIRED_BADGE_CLASSES}>
+   641→                                    Obligatoire
+   642→                                  </Badge>
+   643→                                )}
+   644→                                {g.priceDelta ? (
+   645→                                  <span className="text-xs font-medium text-primary">
+   646→                                    + {formatXOF(g.priceDelta)}
+   647→                                  </span>
+   648→                                ) : null}
+   649→                                {g.perCharPrice ? (
+   650→                                  <span className="text-xs text-muted-foreground">
+   651→                                    + {formatXOF(g.perCharPrice)} par caractère
+   652→                                  </span>
+   653→                                ) : null}
+   654→                              </div>
+   655→
+   656→                              {(g.type === 'text' || g.type === 'textarea' || g.type === 'date' || g.type === 'number') && (
+   657→                                <div className="space-y-1">
+   658→                                  {g.type === 'textarea' ? (
+   659→                                    <Textarea
+   660→                                      id={`opt-${g.id}`}
+   661→                                      rows={3}
+   662→                                      value={answers[g.id] || ''}
+   663→                                      onChange={(e) => setAnswer(g.id, e.target.value)}
+   664→                                      maxLength={g.maxLength}
+   665→                                      placeholder={g.placeholder}
+   666→                                      className={errorBorder}
+   667→                                    />
+   668→                                  ) : (
+   669→                                    <Input
+   670→                                      id={`opt-${g.id}`}
+   671→                                      type={g.type === 'number' ? 'number' : g.type === 'date' ? 'date' : 'text'}
+   672→                                      value={answers[g.id] || ''}
+   673→                                      onChange={(e) => setAnswer(g.id, e.target.value)}
+   674→                                      maxLength={g.maxLength}
+   675→                                      placeholder={g.placeholder}
+   676→                                      className={`h-11 ${errorBorder}`}
+   677→                                    />
+   678→                                  )}
+   679→                                  {(g.maxLength || g.help) && (
+   680→                                    <div className="flex items-center justify-between gap-2">
+   681→                                      {g.help && (
+   682→                                        <p className="text-xs text-muted-foreground">{g.help}</p>
+   683→                                      )}
+   684→                                      {g.maxLength && (
+   685→                                        <span className="shrink-0 text-xs text-muted-foreground">
+   686→                                          {(answers[g.id] || '').length}/{g.maxLength} caractères
+   687→                                        </span>
+   688→                                      )}
+   689→                                    </div>
+   690→                                  )}
+   691→                                </div>
+   692→                              )}
+   693→
+   694→                              {(g.type === 'select' || g.type === 'symbol' || g.type === 'color') && (
+   695→                                <Select
+   696→                                  value={answers[g.id] || undefined}
+   697→                                  onValueChange={(v) => setAnswer(g.id, v)}
+   698→                                >
+   699→                                  <SelectTrigger
+   700→                                    id={`opt-${g.id}`}
+   701→                                    className={`h-11 w-full ${errorBorder}`}
+   702→                                  >
+   703→                                    <SelectValue placeholder="Choisir…" />
+   704→                                  </SelectTrigger>
+   705→                                  <SelectContent>
+   706→                                    {(g.choices || []).map((c) => (
+   707→                                      <SelectItem key={c.value} value={c.value}>
+   708→                                        <span className="flex items-center gap-2">
+   709→                                          {g.type === 'color' && c.value.startsWith('#') && (
+   710→                                            <span
+   711→                                              className="inline-block h-3 w-3 shrink-0 rounded-full border"
+   712→                                              style={{ backgroundColor: c.value }}
+   713→                                              aria-hidden="true"
+   714→                                            />
+   715→                                          )}
+   716→                                          {c.label}
+   717→                                          {c.priceDelta ? (
+   718→                                            <span className="text-xs font-medium text-primary">
+   719→                                              + {formatXOF(c.priceDelta)}
+   720→                                            </span>
+   721→                                          ) : null}
+   722→                                        </span>
+   723→                                      </SelectItem>
+   724→                                    ))}
+   725→                                  </SelectContent>
+   726→                                </Select>
+   727→                              )}
+   728→
+   729→                              {g.type === 'upload' && (
+   730→                                <div className="space-y-2">
+   731→                                  <label
+   732→                                    htmlFor={`opt-${g.id}`}
+   733→                                    onDragOver={(e) => e.preventDefault()}
+   734→                                    onDrop={(e) => {
+   735→                                      e.preventDefault()
+   736→                                      const f = e.dataTransfer.files?.[0]
+   737→                                      if (f) void handleUpload(g, f)
+   738→                                    }}
+   739→                                    className={`flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-4 py-4 text-center text-sm transition-colors hover:border-primary hover:bg-accent/40 ${
+   740→                                      missing[g.id] ? 'border-destructive' : ''
+   741→                                    } ${uploading[g.id] ? 'pointer-events-none opacity-60' : ''}`}
+   742→                                  >
+   743→                                    <input
+   744→                                      id={`opt-${g.id}`}
+   745→                                      type="file"
+   746→                                      accept="image/jpeg,image/png,image/webp,image/gif"
+   747→                                      className="sr-only"
+   748→                                      onChange={(e) => {
+   749→                                        const f = e.target.files?.[0]
+   750→                                        if (f) void handleUpload(g, f)
+   751→                                        e.target.value = ''
+   752→                                      }}
+   753→                                    />
+   754→                                    {uploading[g.id] ? (
+   755→                                      <Loader2
+   756→                                        className="h-5 w-5 animate-spin text-primary"
+   757→                                        aria-hidden="true"
+   758→                                      />
+   759→                                    ) : (
+   760→                                      <Upload
+   761→                                        className="h-5 w-5 text-primary"
+   762→                                        aria-hidden="true"
+   763→                                      />
+   764→                                    )}
+   765→                                    <span>
+   766→                                      {answers[g.id] ? 'Remplacer l\'image' : 'Importer une image'}
+   767→                                    </span>
+   768→                                    <span className="text-xs text-muted-foreground">
+   769→                                      Glissez-déposez ou cliquez — JPG, PNG, WebP ou GIF, 5 Mo maximum
+   770→                                    </span>
+   771→                                  </label>
+   772→                                  {answers[g.id] && (
+   773→                                    <div className="flex items-center gap-3">
+   774→                                      <span className="relative h-16 w-16 overflow-hidden rounded border">
+   775→                                        <Image
+   776→                                          src={answers[g.id]}
+   777→                                          alt="Photo importée pour la personnalisation"
+   778→                                          fill
+   779→                                          sizes="64px"
+   780→                                          className="object-cover"
+   781→                                        />
+   782→                                      </span>
+   783→                                      <p className="text-xs text-muted-foreground">
+   784→                                        Photo enregistrée. Vous pouvez la remplacer si besoin.
+   785→                                      </p>
+   786→                                    </div>
+   787→                                  )}
+   788→                                </div>
+   789→                              )}
+   790→
+   791→                              {g.help && (g.type === 'select' || g.type === 'symbol' || g.type === 'color' || g.type === 'upload') && (
+   792→                                <p className="text-xs text-muted-foreground">{g.help}</p>
+   793→                              )}
+   794→                            </div>
+   795→                          )
+   796→                        })}
+   797→                      </div>
+   798→                    )}
+   799→                  </div>
+   800→                )}
+   801→
+   802→                {/* Prix dynamique */}
+   803→                <div className="rounded-xl border bg-secondary/50 p-4 sm:p-5">
+   804→                  <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.15em] text-muted-foreground">
+   805→                    Récapitulatif du prix
+   806→                  </h2>
+   807→                  <dl className="space-y-1.5 text-sm">
+   808→                    <div className="flex justify-between gap-4">
+   809→                      <dt className="text-muted-foreground">Prix de base</dt>
+   810→                      <dd className="font-medium">{formatXOF(product.basePrice)}</dd>
+   811→                    </div>
+   812→                    {product.customizable && (
+   813→                      <div className="flex justify-between gap-4">
+   814→                        <dt className="text-muted-foreground">Options choisies</dt>
+   815→                        <dd className={customizationUnit > 0 ? 'font-medium text-primary' : 'text-muted-foreground'}>
+   816→                          + {formatXOF(customizationUnit)}
+   817→                        </dd>
+   818→                      </div>
+   819→                    )}
+   820→                    {variantUnit > 0 && (
+   821→                      <div className="flex justify-between gap-4">
+   822→                        <dt className="text-muted-foreground">Variantes</dt>
+   823→                        <dd className="font-medium text-primary">+ {formatXOF(variantUnit)}</dd>
+   824→                      </div>
+   825→                    )}
+   826→                    <Separator />
+   827→                    <div className="flex items-baseline justify-between gap-4">
+   828→                      <dt className="font-semibold">Total unitaire</dt>
+   829→                      <dd className="text-xl font-bold text-primary">{formatXOF(totalUnit)}</dd>
+   830→                    </div>
+   831→                  </dl>
+   832→                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+   833→                    <div className="flex items-center gap-1">
+   834→                      <Button
+   835→                        type="button"
+   836→                        variant="outline"
+   837→                        size="icon"
+   838→                        className="h-10 w-10"
+   839→                        aria-label="Diminuer la quantité"
+   840→                        disabled={quantity <= 1}
+   841→                        onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+   842→                      >
+   843→                        <Minus className="h-4 w-4" aria-hidden="true" />
+   844→                      </Button>
+   845→                      <span
+   846→                        className="flex h-10 w-12 items-center justify-center rounded-md border text-sm font-semibold"
+   847→                        aria-live="polite"
+   848→                      >
+   849→                        {quantity}
+   850→                      </span>
+   851→                      <Button
+   852→                        type="button"
+   853→                        variant="outline"
+   854→                        size="icon"
+   855→                        className="h-10 w-10"
+   856→                        aria-label="Augmenter la quantité"
+   857→                        onClick={() => setQuantity((q) => Math.min(99, q + 1))}
+   858→                      >
+   859→                        <Plus className="h-4 w-4" aria-hidden="true" />
+   860→                      </Button>
+   861→                    </div>
+   862→                    <div className="text-right">
+   863→                      <p className="text-xs text-muted-foreground">
+   864→                        Total pour {quantity} unité{quantity > 1 ? 's' : ''}
+   865→                      </p>
+   866→                      <p className="text-lg font-bold">{formatXOF(totalUnit * quantity)}</p>
+   867→                    </div>
+   868→                  </div>
+   869→                </div>
+   870→
+   871→                {/* Actions principales */}
+   872→                {product.availability === 'custom_only' ? (
+   873→                  <Button asChild size="lg" className="h-12 w-full text-base">
+   874→                    <Link to="/sur-mesure">Demander un devis</Link>
+   875→                  </Button>
+   876→                ) : (
+   877→                  <Button size="lg" className="h-12 w-full text-base" onClick={handleAddToCart}>
+   878→                    <ShoppingBag className="h-5 w-5" aria-hidden="true" />
+   879→                    Ajouter au panier — {formatXOF(totalUnit * quantity)}
+   880→                  </Button>
+   881→                )}
+   882→
+   883→                {/* Questions et partage */}
+   884→                <div className="grid gap-2 sm:grid-cols-2">
+   885→                  {settings?.whatsappNumber ? (
+   886→                    <Button asChild variant="outline" className="h-11">
+   887→                      <a
+   888→                        href={`https://wa.me/${settings.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+   889→                          `Bonjour Alixco Luxe ! Je souhaite des informations sur « ${product.name} ».`
+   890→                        )}`}
+   891→                        target="_blank"
+   892→                        rel="noopener noreferrer"
+   893→                      >
+   894→                        <MessageCircle className="h-4 w-4" aria-hidden="true" />
+   895→                        Poser une question sur WhatsApp
+   896→                      </a>
+   897→                    </Button>
+   898→                  ) : (
+   899→                    <Button asChild variant="outline" className="h-11">
+   900→                      <Link to="/info/contact">Poser une question</Link>
+   901→                    </Button>
+   902→                  )}
+   903→                  <Button variant="outline" className="h-11" onClick={handleShare}>
+   904→                    <Share2 className="h-4 w-4" aria-hidden="true" />
+   905→                    Partager
+   906→                  </Button>
+   907→                </div>
+   908→
+   909→                {/* Matières, dimensions, entretien */}
+   910→                {(product.materials || product.dimensions || product.careInstructions) && (
+   911→                  <div className="rounded-xl border bg-card p-4">
+   912→                    <dl className="space-y-3 text-sm">
+   913→                      {product.materials && (
+   914→                        <div className="flex items-start gap-3">
+   915→                          <Layers className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+   916→                          <div>
+   917→                            <dt className="font-semibold">Matières</dt>
+   918→                            <dd className="text-muted-foreground">{product.materials}</dd>
+   919→                          </div>
+   920→                        </div>
+   921→                      )}
+   922→                      {product.dimensions && (
+   923→                        <div className="flex items-start gap-3">
+   924→                          <Ruler className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+   925→                          <div>
+   926→                            <dt className="font-semibold">Dimensions</dt>
+   927→                            <dd className="text-muted-foreground">{product.dimensions}</dd>
+   928→                          </div>
+   929→                        </div>
+   930→                      )}
+   931→                      {product.careInstructions && (
+   932→                        <div className="flex items-start gap-3">
+   933→                          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+   934→                          <div>
+   935→                            <dt className="font-semibold">Entretien</dt>
+   936→                            <dd className="text-muted-foreground">{product.careInstructions}</dd>
+   937→                          </div>
+   938→                        </div>
+   939→                      )}
+   940→                    </dl>
+   941→                  </div>
+   942→                )}
+   943→
+   944→                {/* Infos livraison */}
+   945→                <div className="flex items-start gap-3 rounded-xl border border-dashed bg-secondary/50 p-4 text-sm text-muted-foreground">
+   946→                  <Truck className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+   947→                  <p>
+   948→                    Tarifs de livraison calculés à l&apos;étape de commande selon votre pays —
+   949→                    livraison au Bénin et en Afrique.
+   950→                  </p>
+   951→                </div>
+   952→              </div>
+   953→            </div>
+   954→          </div>
+   955→
+   956→          {/* Zoom plein écran */}
+   957→          <Dialog open={zoomOpen} onOpenChange={setZoomOpen}>
+   958→            <DialogContent className="max-w-4xl p-2 sm:p-3">
+   959→              <DialogHeader className="sr-only">
+   960→                <DialogTitle>{product.name} — Vue agrandie</DialogTitle>
+   961→                <DialogDescription>
+   962→                  Vue agrandie du produit {product.name}.
+   963→                </DialogDescription>
+   964→              </DialogHeader>
+   965→              {currentImage && (
+   966→                <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-secondary sm:aspect-[4/3]">
+   967→                  <Image
+   968→                    src={currentImage}
+   969→                    alt={`${product.name} — vue agrandie`}
+   970→                    fill
+   971→                    sizes="(max-width: 1024px) 100vw, 900px"
+   972→                    className="object-contain"
+   973→                  />
+   974→                </div>
+   975→              )}
+   976→            </DialogContent>
+   977→          </Dialog>
+   978→
+   979→          {/* E. AVIS CLIENTS */}
+   980→          <section className="mx-auto w-full max-w-7xl px-4 py-12" aria-label="Avis clients">
+   981→            <div className="flex flex-wrap items-center justify-between gap-4">
+   982→              <h2 className="font-display text-2xl font-bold sm:text-3xl">Avis clients</h2>
+   983→              <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
+   984→                <Button variant="outline" className="h-11" onClick={() => setReviewOpen(true)}>
+   985→                  <PenLine className="h-4 w-4" aria-hidden="true" />
+   986→                  Laisser un avis
+   987→                </Button>
+   988→                <DialogContent className="max-w-md">
+   989→                  <DialogHeader>
+   990→                    <DialogTitle>Laisser un avis</DialogTitle>
+   991→                    <DialogDescription>
+   992→                      Partagez votre expérience sur {product.name}. Votre avis sera publié après
+   993→                      validation par l&apos;atelier.
+   994→                    </DialogDescription>
+   995→                  </DialogHeader>
+   996→                  <form onSubmit={handleReviewSubmit} className="space-y-4">
+   997→                    <div className="space-y-2">
+   998→                      <Label htmlFor="review-name">Votre nom</Label>
+   999→                      <Input
+  1000→                        id="review-name"
+  1001→                        required
+  1002→                        value={reviewName}
+  1003→                        onChange={(e) => setReviewName(e.target.value)}
+  1004→                        className="h-11"
+  1005→                      />
+  1006→                    </div>
+  1007→                    <div className="space-y-2">
+  1008→                      <Label htmlFor="review-rating">Votre note</Label>
+  1009→                      <Select value={reviewRating} onValueChange={setReviewRating}>
+  1010→                        <SelectTrigger id="review-rating" className="h-11 w-full">
+  1011→                          <SelectValue />
+  1012→                        </SelectTrigger>
+  1013→                        <SelectContent>
+  1014→                          {[5, 4, 3, 2, 1].map((n) => (
+  1015→                            <SelectItem key={n} value={String(n)}>
+  1016→                              {`${n} étoile${n > 1 ? 's' : ''}`}
+  1017→                            </SelectItem>
+  1018→                          ))}
+  1019→                        </SelectContent>
+  1020→                      </Select>
+  1021→                    </div>
+  1022→                    <div className="space-y-2">
+  1023→                      <Label htmlFor="review-text">Votre avis</Label>
+  1024→                      <Textarea
+  1025→                        id="review-text"
+  1026→                        required
+  1027→                        rows={4}
+  1028→                        value={reviewText}
+  1029→                        onChange={(e) => setReviewText(e.target.value)}
+  1030→                        placeholder="Parlez-nous de votre création et de votre expérience…"
+  1031→                      />
+  1032→                    </div>
+  1033→                    <Button type="submit" className="h-11 w-full" disabled={reviewSending}>
+  1034→                      {reviewSending && (
+  1035→                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+  1036→                      )}
+  1037→                      Envoyer mon avis
+  1038→                    </Button>
+  1039→                  </form>
+  1040→                </DialogContent>
+  1041→              </Dialog>
+  1042→            </div>
+  1043→            {reviews.length === 0 ? (
+  1044→              <p className="mt-6 text-sm text-muted-foreground">
+  1045→                Soyez le premier à donner votre avis.
+  1046→              </p>
+  1047→            ) : (
+  1048→              <div className="mt-6 grid gap-4 md:grid-cols-2">
+  1049→                {reviews.map((r) => (
+  1050→                  <article key={r.id} className="rounded-xl border bg-card p-5">
+  1051→                    <div className="flex items-center justify-between gap-2">
+  1052→                      <p className="text-sm font-semibold">{r.name}</p>
+  1053→                      <StarRating rating={r.rating} />
+  1054→                    </div>
+  1055→                    <p className="mt-2 text-sm leading-relaxed text-foreground/90">{r.text}</p>
+  1056→                    <p className="mt-3 text-xs text-muted-foreground">{formatDate(r.createdAt)}</p>
+  1057→                  </article>
+  1058→                ))}
+  1059→              </div>
+  1060→            )}
+  1061→          </section>
+  1062→
+  1063→          {/* F. PRODUITS SIMILAIRES */}
+  1064→          {related.length > 0 && (
+  1065→            <section className="mx-auto w-full max-w-7xl px-4 pb-14">
+  1066→              <SectionTitle align="left" overline="Pour aller plus loin" title="Vous aimerez aussi" />
+  1067→              <div className="-mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+  1068→                {related.map((p) => (
+  1069→                  <ProductCard key={p.id} product={p} />
+  1070→                ))}
+  1071→              </div>
+  1072→            </section>
+  1073→          )}
+  1074→        </>
+  1075→      )}
+  1076→    </div>
+  1077→  )
+  1078→}
+  1079→

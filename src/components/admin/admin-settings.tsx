@@ -1111,6 +1111,56 @@ type PasswordForm = { current: string; next: string; confirm: string }
 
 const EMPTY_PASSWORD: PasswordForm = { current: '', next: '', confirm: '' }
 
+/** Télécharge la sauvegarde JSON de la base (super administrateur). */
+function downloadBackup() {
+  fetch('/api/admin/backup', { cache: 'no-store' })
+    .then(async (res) => {
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null
+        toast.error(data?.error || 'Sauvegarde impossible.')
+        return
+      }
+      const blob = await res.blob()
+      const header = res.headers.get('Content-Disposition') || ''
+      const match = header.match(/filename="?([^";]+)"?/)
+      const filename = match?.[1] || `alixco-backup-${new Date().toISOString().slice(0, 10)}.json`
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+      toast.success('Sauvegarde téléchargée.')
+    })
+    .catch(() => toast.error('Sauvegarde impossible. Veuillez réessayer.'))
+}
+
+function BackupCard() {
+  return (
+    <SettingsCard
+      title="Sauvegarde & données"
+      description="Export complet de la boutique au format JSON."
+      icon={<Database className="h-5 w-5" aria-hidden />}
+    >
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        Téléchargez une copie intégrale des données : produits, commandes, clients, contenus et réglages. La restauration
+        s&apos;effectue via la base de données (SQLite) par un technicien — gardez chaque sauvegarde en lieu sûr.
+      </p>
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        La journalisation des actions sensibles est active (Journal d&apos;audit) : connexions, modifications de contenus,
+        gestion des administrateurs et téléchargements de sauvegarde sont tracés.
+      </p>
+      <div>
+        <Button variant="secondary" onClick={downloadBackup}>
+          <Database className="h-4 w-4" aria-hidden /> Télécharger la sauvegarde (JSON)
+        </Button>
+      </div>
+    </SettingsCard>
+  )
+}
+
 const SETTING_DEFAULTS: Record<string, string> = {
   facebookUrl: '',
   instagramUrl: '',
@@ -1147,7 +1197,7 @@ function SettingsCard({ title, description, icon, children }: { title: string; d
   )
 }
 
-export function AdminSettings({ onUnauthorized }: AdminSectionProps) {
+export function AdminSettings({ onUnauthorized, role }: AdminSectionProps & { role?: string }) {
   const [form, setForm] = useState<Record<string, string>>(SETTING_DEFAULTS)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -1320,6 +1370,8 @@ export function AdminSettings({ onUnauthorized }: AdminSectionProps) {
           le lancement.
         </p>
       </SettingsCard>
+
+      {role === 'super_admin' ? <BackupCard /> : null}
 
       <SettingsCard title="Sécurité" description="Mot de passe de connexion à cet espace d'administration." icon={<Lock className="h-5 w-5" aria-hidden />}>
         <div className="grid gap-4 sm:grid-cols-3">

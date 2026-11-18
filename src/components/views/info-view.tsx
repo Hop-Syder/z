@@ -358,6 +358,8 @@ function ContactForm() {
 
 export function InfoView({ slug }: { slug: string }) {
   const [settings, setSettings] = useState<SettingsDTO | null>(null)
+  const [dbPage, setDbPage] = useState<{ title: string; content: string } | null>(null)
+  const [dbPageChecked, setDbPageChecked] = useState(false)
 
   useEffect(() => {
     api
@@ -366,10 +368,38 @@ export function InfoView({ slug }: { slug: string }) {
       .catch(() => setSettings(null))
   }, [])
 
+  /* Page éditoriale administrée : si une page publiée existe pour ce slug
+     (créée dans le back-office), son contenu prime sur le contenu par défaut. */
+  useEffect(() => {
+    let cancelled = false
+    api
+      .get<{ page: { title: string; content: string } }>(`/api/pages/${slug}`)
+      .then((res) => {
+        if (cancelled) return
+        setDbPage(res.page || null)
+        setDbPageChecked(true)
+      })
+      .catch(() => {
+        if (cancelled) return
+        setDbPage(null)
+        setDbPageChecked(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [slug])
+
   const meta = PAGE_META[slug]
 
-  /* Slug inconnu : EmptyState + liste des pages disponibles. */
-  if (!meta) {
+  /* Slug inconnu : page administrée si elle existe, sinon EmptyState + liste. */
+  if (!meta && !dbPage) {
+    if (!dbPageChecked) {
+      return (
+        <div className="flex min-h-[50vh] items-center justify-center" role="status">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden />
+        </div>
+      )
+    }
     return (
       <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
         <EmptyState
@@ -401,8 +431,15 @@ export function InfoView({ slug }: { slug: string }) {
 
   const waDigits = (settings?.whatsappNumber || '').replace(/[^0-9]/g, '')
 
+  const dbContent = (dbPage?.content || '').trim()
+  const pageTitle = (dbPage?.title || '').trim() || meta?.title || 'Informations'
+  const pageOverline = meta?.overline || 'Informations'
+
   let content: React.ReactNode = null
-  if (slug === 'a-propos') {
+  if (dbContent) {
+    /* Contenu éditorial saisi dans le back-office (remplace la page par défaut). */
+    content = <div className="whitespace-pre-wrap leading-relaxed">{dbContent}</div>
+  } else if (slug === 'a-propos') {
     content = (
       <div className="space-y-6">
         <p className="leading-relaxed">
@@ -932,11 +969,11 @@ export function InfoView({ slug }: { slug: string }) {
             </Link>
             <span aria-hidden>/</span>
             <span className="text-ivory/90" aria-current="page">
-              {meta.title}
+              {pageTitle}
             </span>
           </nav>
-          <p className="mt-4 text-xs font-semibold uppercase tracking-[0.25em] text-gold">{meta.overline}</p>
-          <h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">{meta.title}</h1>
+          <p className="mt-4 text-xs font-semibold uppercase tracking-[0.25em] text-gold">{pageOverline}</p>
+          <h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">{pageTitle}</h1>
         </div>
       </section>
 

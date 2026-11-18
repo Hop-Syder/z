@@ -1,0 +1,674 @@
+     1→'use client'
+     2→
+     3→import { useEffect, useState } from 'react'
+     4→import Image from 'next/image'
+     5→import { motion } from 'framer-motion'
+     6→import { toast } from 'sonner'
+     7→import {
+     8→  AlertTriangle,
+     9→  ArrowRight,
+    10→  BadgePercent,
+    11→  Check,
+    12→  Eye,
+    13→  Gem,
+    14→  Globe,
+    15→  Image as ImageIcon,
+    16→  MapPin,
+    17→  Package,
+    18→  PackageSearch,
+    19→  PenTool,
+    20→  RefreshCw,
+    21→  Search,
+    22→  ShieldCheck,
+    23→  Truck,
+    24→  Wand2,
+    25→} from 'lucide-react'
+    26→import { Link } from '@/lib/router'
+    27→import { api } from '@/lib/api'
+    28→import { Badge } from '@/components/ui/badge'
+    29→import { Button } from '@/components/ui/button'
+    30→import { Skeleton } from '@/components/ui/skeleton'
+    31→import { ProductCard } from '@/components/shop/product-card'
+    32→import { SectionTitle } from '@/components/shop/section-title'
+    33→import { StarRating } from '@/components/shop/star-rating'
+    34→import { NewsletterForm } from '@/components/shop/newsletter-form'
+    35→import type { Category, Product, SettingsDTO, TestimonialDTO } from '@/lib/types'
+    36→
+    37→type HomeSettings = Pick<
+    38→  SettingsDTO,
+    39→  'facebookUrl' | 'instagramUrl' | 'whatsappNumber' | 'announcement' | 'demoData'
+    40→>
+    41→
+    42→type HomeData = {
+    43→  categories: Category[]
+    44→  featured: Product[]
+    45→  newArrivals: Product[]
+    46→  bestSellers: Product[]
+    47→  testimonials: TestimonialDTO[]
+    48→  gallery: { image: string; name: string; slug: string }[]
+    49→  settings: HomeSettings
+    50→}
+    51→
+    52→const STEPS = [
+    53→  {
+    54→    icon: Search,
+    55→    title: 'Choisissez votre création',
+    56→    text: "Parcourez le catalogue et trouvez la pièce qui vous ressemble : bijou, tableau ou objet du quotidien.",
+    57→  },
+    58→  {
+    59→    icon: Wand2,
+    60→    title: 'Personnalisez-la en temps réel',
+    61→    text: "Saisissez votre texte, choisissez la police et les finitions : l'aperçu se met à jour instantanément.",
+    62→  },
+    63→  {
+    64→    icon: ShieldCheck,
+    65→    title: 'Validez et payez en toute sécurité',
+    66→    text: "Vérifiez le récapitulatif puis réglez par Mobile Money, virement bancaire ou paiement à la livraison.",
+    67→  },
+    68→  {
+    69→    icon: Truck,
+    70→    title: "Suivez la fabrication jusqu'à la livraison",
+    71→    text: "Votre création est façonnée à la main puis expédiée : suivez chaque étape en ligne.",
+    72→  },
+    73→]
+    74→
+    75→const CUSTOM_ARGUMENTS = [
+    76→  {
+    77→    icon: Gem,
+    78→    title: 'Gravure de bijoux',
+    79→    text: "Prénoms, dates et messages gravés à la main sur nos bracelets, colliers et bagues.",
+    80→  },
+    81→  {
+    82→    icon: ImageIcon,
+    83→    title: 'Tableaux sur photo',
+    84→    text: "Envoyez votre photographie : notre artiste la transforme en tableau unique.",
+    85→  },
+    86→  {
+    87→    icon: Package,
+    88→    title: 'Objets du quotidien',
+    89→    text: "Tasses, porte-clés et textiles : personnalisez les objets qui vous accompagnent chaque jour.",
+    90→  },
+    91→]
+    92→
+    93→const MADE_TO_ORDER_POINTS = [
+    94→  "Fabrication lancée uniquement après validation de votre commande",
+    95→  "Délai de fabrication indiqué en toute transparence sur chaque fiche produit",
+    96→  "Contrôle qualité avant chaque expédition",
+    97→]
+    98→
+    99→const CRAFT_POINTS = [
+   100→  "Gravure réalisée à la main, pièce par pièce, dans notre atelier de Cotonou",
+   101→  "Matériaux soigneusement choisis auprès d'artisans et de fournisseurs de confiance",
+   102→  "Chaque création est unique et signée par l'artisan qui l'a façonnée",
+   103→]
+   104→
+   105→const DELIVERY_POINTS = [
+   106→  {
+   107→    icon: MapPin,
+   108→    title: 'Cotonou en 24 à 72 heures',
+   109→    text: "Livraison rapide dans tout le Grand Cotonou.",
+   110→  },
+   111→  {
+   112→    icon: Globe,
+   113→    title: 'Partenaires en sous-région',
+   114→    text: "Expéditions suivies vers le Togo, le Niger, le Ghana, le Nigeria, la Côte d'Ivoire et au-delà.",
+   115→  },
+   116→  {
+   117→    icon: PackageSearch,
+   118→    title: 'Suivi de commande en ligne',
+   119→    text: "De la fabrication à la livraison, suivez chaque étape de votre commande.",
+   120→  },
+   121→  {
+   122→    icon: BadgePercent,
+   123→    title: 'Frais de port offerts dès 50 000 FCFA',
+   124→    text: "Au Bénin, la livraison est offerte pour vos commandes éligibles.",
+   125→  },
+   126→]
+   127→
+   128→/** Apparition au scroll, très subtile (opacity + 12px). */
+   129→function FadeIn({
+   130→  children,
+   131→  className,
+   132→  delay = 0,
+   133→}: {
+   134→  children: React.ReactNode
+   135→  className?: string
+   136→  delay?: number
+   137→}) {
+   138→  return (
+   139→    <motion.div
+   140→      className={className}
+   141→      initial={{ opacity: 0, y: 12 }}
+   142→      whileInView={{ opacity: 1, y: 0 }}
+   143→      viewport={{ once: true, margin: '-40px' }}
+   144→      transition={{ duration: 0.4, ease: 'easeOut', delay }}
+   145→    >
+   146→      {children}
+   147→    </motion.div>
+   148→  )
+   149→}
+   150→
+   151→export function HomeView() {
+   152→  const [data, setData] = useState<HomeData | null>(null)
+   153→  const [failed, setFailed] = useState(false)
+   154→  const [reloadKey, setReloadKey] = useState(0)
+   155→
+   156→  const loading = !data && !failed
+   157→
+   158→  useEffect(() => {
+   159→    let cancelled = false
+   160→    api
+   161→      .get<HomeData>('/api/home')
+   162→      .then((d) => {
+   163→        if (cancelled) return
+   164→        setData(d)
+   165→        setFailed(false)
+   166→      })
+   167→      .catch(() => {
+   168→        if (cancelled) return
+   169→        setFailed(true)
+   170→        toast.error("Impossible de charger le contenu de la boutique. Vérifiez votre connexion.")
+   171→      })
+   172→    return () => {
+   173→      cancelled = true
+   174→    }
+   175→  }, [reloadKey])
+   176→
+   177→  const retry = () => {
+   178→    setFailed(false)
+   179→    setReloadKey((k) => k + 1)
+   180→  }
+   181→
+   182→  return (
+   183→    <div className="flex flex-col">
+   184→      {/* 1. HERO */}
+   185→      <section className="relative flex min-h-[88svh] items-center justify-center overflow-hidden bg-noir">
+   186→        <Image
+   187→          src="/images/hero.jpg"
+   188→          alt="Bijoux gravés et créations artisanales Alixco Luxe disposés sur un établi d'atelier"
+   189→          fill
+   190→          priority
+   191→          sizes="100vw"
+   192→          className="object-cover"
+   193→        />
+   194→        <div
+   195→          className="absolute inset-0 bg-gradient-to-b from-noir/70 via-noir/45 to-noir/85"
+   196→          aria-hidden="true"
+   197→        />
+   198→        <motion.div
+   199→          initial={{ opacity: 0, y: 12 }}
+   200→          animate={{ opacity: 1, y: 0 }}
+   201→          transition={{ duration: 0.5, ease: 'easeOut' }}
+   202→          className="relative z-10 mx-auto flex max-w-3xl flex-col items-center px-4 py-24 text-center text-ivory"
+   203→        >
+   204→          {data?.settings.demoData && (
+   205→            <Badge
+   206→              variant="outline"
+   207→              className="mb-6 border-amber-200/40 bg-noir/50 text-amber-200 backdrop-blur"
+   208→            >
+   209→              Données de démonstration
+   210→            </Badge>
+   211→          )}
+   212→          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">
+   213→            Atelier artisanal — Cotonou, Bénin
+   214→          </p>
+   215→          <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
+   216→            Des créations uniques, pensées pour vous
+   217→          </h1>
+   218→          <p className="mt-5 max-w-2xl text-sm leading-relaxed text-stone-200 sm:text-base">
+   219→            Découvrez mon monde artisanal : bijoux gravés, tableaux personnalisés et objets uniques,
+   220→            façonnés à la main à Cotonou. Chaque création raconte une histoire, exprime une émotion
+   221→            et devient une pièce unique qui vous ressemble.
+   222→          </p>
+   223→          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+   224→            <Button asChild size="lg" className="h-11 px-6">
+   225→              <Link to="/catalogue">Découvrir nos créations</Link>
+   226→            </Button>
+   227→            <Button
+   228→              asChild
+   229→              size="lg"
+   230→              variant="outline"
+   231→              className="h-11 border-ivory/60 bg-transparent px-6 text-ivory hover:bg-ivory hover:text-noir"
+   232→            >
+   233→              <Link to="/catalogue?custom=1">Personnaliser mon produit</Link>
+   234→            </Button>
+   235→          </div>
+   236→          <div className="mt-8 inline-flex items-center gap-2 rounded-full border border-amber-200/30 bg-noir/50 px-4 py-2 text-xs text-amber-100 backdrop-blur">
+   237→            <Truck className="h-4 w-4 text-amber-400" aria-hidden="true" />
+   238→            Livraison au Bénin et partout en Afrique
+   239→          </div>
+   240→        </motion.div>
+   241→      </section>
+   242→
+   243→      {/* Erreur de chargement */}
+   244→      {failed && (
+   245→        <div className="mx-auto flex w-full max-w-md flex-col items-center px-4 py-20 text-center">
+   246→          <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-accent">
+   247→            <AlertTriangle className="h-7 w-7 text-primary" aria-hidden="true" />
+   248→          </span>
+   249→          <h2 className="font-display text-lg font-semibold">Impossible de charger la boutique</h2>
+   250→          <p className="mt-1 text-sm text-muted-foreground">
+   251→            Vérifiez votre connexion internet puis réessayez.
+   252→          </p>
+   253→          <Button onClick={retry} className="mt-5 h-11">
+   254→            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+   255→            Réessayer
+   256→          </Button>
+   257→        </div>
+   258→      )}
+   259→
+   260→      {/* Squelette de chargement */}
+   261→      {loading && (
+   262→        <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:py-20">
+   263→          <Skeleton className="mx-auto mb-3 h-4 w-40" />
+   264→          <Skeleton className="mx-auto mb-2 h-8 w-72" />
+   265→          <Skeleton className="mx-auto mb-8 h-4 w-96 max-w-full" />
+   266→          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+   267→            {Array.from({ length: 6 }).map((_, i) => (
+   268→              <Skeleton key={i} className="aspect-[4/3] rounded-xl" />
+   269→            ))}
+   270→          </div>
+   271→          <div className="mt-12 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+   272→            {Array.from({ length: 4 }).map((_, i) => (
+   273→              <div key={i} className="space-y-3">
+   274→                <Skeleton className="aspect-square rounded-lg" />
+   275→                <Skeleton className="h-4 w-3/4" />
+   276→                <Skeleton className="h-4 w-1/2" />
+   277→              </div>
+   278→            ))}
+   279→          </div>
+   280→        </div>
+   281→      )}
+   282→
+   283→      {data && (
+   284→        <>
+   285→          {/* 2. CATÉGORIES PRINCIPALES */}
+   286→          {data.categories.length > 0 && (
+   287→            <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:py-20">
+   288→              <FadeIn>
+   289→                <SectionTitle
+   290→                  overline="Nos univers"
+   291→                  title="Catégories principales"
+   292→                  subtitle="Bijoux, décoration, accessoires et idées cadeaux : explorez les collections façonnées dans notre atelier."
+   293→                />
+   294→              </FadeIn>
+   295→              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+   296→                {data.categories.map((c) => (
+   297→                  <Link
+   298→                    key={c.id}
+   299→                    to={`/categorie/${c.slug}`}
+   300→                    className="group relative block aspect-[4/3] overflow-hidden rounded-xl border bg-secondary"
+   301→                    aria-label={`Voir la catégorie ${c.name}`}
+   302→                  >
+   303→                    {c.image && (
+   304→                      <Image
+   305→                        src={c.image}
+   306→                        alt={`Créations de la catégorie ${c.name}`}
+   307→                        fill
+   308→                        sizes="(max-width: 640px) 50vw, 33vw"
+   309→                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+   310→                      />
+   311→                    )}
+   312→                    <div
+   313→                      className="absolute inset-0 bg-gradient-to-t from-noir/85 via-noir/25 to-transparent"
+   314→                      aria-hidden="true"
+   315→                    />
+   316→                    <div className="absolute inset-x-0 bottom-0 p-3 sm:p-4">
+   317→                      <h3 className="font-display text-base font-semibold text-ivory sm:text-lg">
+   318→                        {c.name}
+   319→                      </h3>
+   320→                      <p className="text-xs text-stone-300">
+   321→                        {c.productCount} création{c.productCount === 1 ? '' : 's'}
+   322→                      </p>
+   323→                    </div>
+   324→                  </Link>
+   325→                ))}
+   326→              </div>
+   327→            </section>
+   328→          )}
+   329→
+   330→          {/* 3. MEILLEURES VENTES */}
+   331→          {data.bestSellers.length > 0 && (
+   332→            <section className="bg-secondary/60 py-14 sm:py-20">
+   333→              <div className="mx-auto w-full max-w-7xl px-4">
+   334→                <FadeIn className="mb-6 flex flex-wrap items-end justify-between gap-4">
+   335→                  <SectionTitle align="left" overline="Coups de cœur" title="Meilleures ventes" />
+   336→                  <Button asChild variant="outline" className="h-11 shrink-0">
+   337→                    <Link to="/catalogue?best=1">Voir tout</Link>
+   338→                  </Button>
+   339→                </FadeIn>
+   340→                <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+   341→                  {data.bestSellers.map((p, i) => (
+   342→                    <ProductCard key={p.id} product={p} priority={i < 2} />
+   343→                  ))}
+   344→                </div>
+   345→              </div>
+   346→            </section>
+   347→          )}
+   348→
+   349→          {/* 4. NOUVEAUTÉS */}
+   350→          {data.newArrivals.length > 0 && (
+   351→            <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:py-20">
+   352→              <FadeIn className="mb-6 flex flex-wrap items-end justify-between gap-4">
+   353→                <SectionTitle align="left" overline="Dernières créations" title="Nouveautés" />
+   354→                <Button asChild variant="outline" className="h-11 shrink-0">
+   355→                  <Link to="/catalogue?new=1">Voir tout</Link>
+   356→                </Button>
+   357→              </FadeIn>
+   358→              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+   359→                {data.newArrivals.map((p, i) => (
+   360→                  <ProductCard key={p.id} product={p} priority={i < 2} />
+   361→                ))}
+   362→              </div>
+   363→            </section>
+   364→          )}
+   365→
+   366→          {/* 5. CRÉATIONS PERSONNALISÉES */}
+   367→          <section className="bg-noir py-14 text-ivory sm:py-20">
+   368→            <div className="mx-auto w-full max-w-7xl px-4">
+   369→              <FadeIn>
+   370→                <SectionTitle
+   371→                  light
+   372→                  overline="Sur mesure"
+   373→                  title="Votre imagination, notre savoir-faire"
+   374→                  subtitle="Gravez un prénom, immortalisez une photo, créez l'objet qui vous ressemble : le prix se met à jour en temps réel pendant que vous personnalisez votre création."
+   375→                />
+   376→              </FadeIn>
+   377→              <div className="grid gap-4 md:grid-cols-3">
+   378→                {CUSTOM_ARGUMENTS.map((arg, i) => {
+   379→                  const Icon = arg.icon
+   380→                  return (
+   381→                    <FadeIn key={arg.title} delay={i * 0.05}>
+   382→                      <article className="h-full rounded-xl border border-white/10 bg-white/5 p-6">
+   383→                        <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-gold/15">
+   384→                          <Icon className="h-5 w-5 text-amber-400" aria-hidden="true" />
+   385→                        </span>
+   386→                        <h3 className="font-display text-lg font-semibold text-amber-100">
+   387→                          {arg.title}
+   388→                        </h3>
+   389→                        <p className="mt-2 text-sm leading-relaxed text-stone-300">{arg.text}</p>
+   390→                      </article>
+   391→                    </FadeIn>
+   392→                  )
+   393→                })}
+   394→              </div>
+   395→              <FadeIn className="mt-8 flex flex-col items-center gap-4">
+   396→                <div className="flex flex-col gap-3 sm:flex-row">
+   397→                  <Button asChild size="lg" className="h-11 px-6">
+   398→                    <Link to="/categorie/bijoux">Personnaliser un bijou</Link>
+   399→                  </Button>
+   400→                  <Button
+   401→                    asChild
+   402→                    size="lg"
+   403→                    variant="outline"
+   404→                    className="h-11 border-gold/50 bg-transparent px-6 text-amber-200 hover:bg-gold hover:text-noir"
+   405→                  >
+   406→                    <Link to="/sur-mesure">Créons ensemble votre idée</Link>
+   407→                  </Button>
+   408→                </div>
+   409→                <p className="inline-flex items-center gap-2 text-xs text-stone-400">
+   410→                  <Eye className="h-4 w-4 text-amber-400" aria-hidden="true" />
+   411→                  Aperçu en temps réel sur chaque fiche produit
+   412→                </p>
+   413→              </FadeIn>
+   414→            </div>
+   415→          </section>
+   416→
+   417→          {/* 6. COMMENT ÇA MARCHE ? */}
+   418→          <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:py-20">
+   419→            <FadeIn>
+   420→              <SectionTitle
+   421→                overline="Simple et transparent"
+   422→                title="Comment ça marche ?"
+   423→                subtitle="De votre idée à la livraison, nous vous accompagnons à chaque étape."
+   424→              />
+   425→            </FadeIn>
+   426→            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+   427→              {STEPS.map((step, i) => {
+   428→                const Icon = step.icon
+   429→                return (
+   430→                  <FadeIn key={step.title} delay={i * 0.05}>
+   431→                    <article className="relative h-full rounded-xl border bg-card p-6">
+   432→                      <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-accent">
+   433→                        <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
+   434→                      </span>
+   435→                      <span className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+   436→                        Étape {i + 1}
+   437→                      </span>
+   438→                      <h3 className="mt-1 font-display text-lg font-semibold">{step.title}</h3>
+   439→                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+   440→                        {step.text}
+   441→                      </p>
+   442→                    </article>
+   443→                  </FadeIn>
+   444→                )
+   445→              })}
+   446→            </div>
+   447→          </section>
+   448→
+   449→          {/* 7. CRÉATIONS RÉALISÉES SUR COMMANDE */}
+   450→          <section className="bg-secondary/60 py-14 sm:py-20">
+   451→            <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 lg:grid-cols-2">
+   452→              <FadeIn className="relative aspect-[4/3] overflow-hidden rounded-xl border lg:order-1">
+   453→                <Image
+   454→                  src="/images/atelier.jpg"
+   455→                  alt="Atelier Alixco Luxe : établi en bois, outils de gravure et créations en cours de fabrication"
+   456→                  fill
+   457→                  sizes="(max-width: 1024px) 100vw, 50vw"
+   458→                  className="object-cover"
+   459→                />
+   460→              </FadeIn>
+   461→              <FadeIn delay={0.1} className="lg:order-2">
+   462→                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+   463→                  Notre engagement
+   464→                </p>
+   465→                <h2 className="font-display text-2xl font-bold sm:text-3xl">
+   466→                  Créations réalisées sur commande
+   467→                </h2>
+   468→                <div className="mt-4 h-0.5 w-16 bg-gold" aria-hidden="true" />
+   469→                <p className="mt-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
+   470→                  Chez Alixco Luxe, rien n&apos;est produit en série : chaque pièce est façonnée à la
+   471→                  main après validation de votre commande, dans notre atelier de Cotonou. Le délai
+   472→                  de fabrication est indiqué sur chaque fiche produit, en toute transparence.
+   473→                </p>
+   474→                <ul className="mt-5 space-y-2 text-sm">
+   475→                  {MADE_TO_ORDER_POINTS.map((point) => (
+   476→                    <li key={point} className="flex items-start gap-2">
+   477→                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+   478→                      <span>{point}</span>
+   479→                    </li>
+   480→                  ))}
+   481→                </ul>
+   482→                <Link
+   483→                  to="/catalogue?avail=made_to_order"
+   484→                  className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline"
+   485→                >
+   486→                  Découvrir les créations sur commande
+   487→                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+   488→                </Link>
+   489→              </FadeIn>
+   490→            </div>
+   491→          </section>
+   492→
+   493→          {/* 8. TÉMOIGNAGES CLIENTS */}
+   494→          {data.testimonials.length > 0 && (
+   495→            <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:py-20">
+   496→              <FadeIn>
+   497→                <SectionTitle
+   498→                  overline="Ils nous font confiance"
+   499→                  title="Témoignages clients"
+   500→                  subtitle="Les mots de nos clients, de Cotonou à travers l'Afrique."
+   501→                />
+   502→              </FadeIn>
+   503→              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+   504→                {data.testimonials.map((t, i) => (
+   505→                  <FadeIn key={t.id} delay={(i % 3) * 0.05}>
+   506→                    <article className="flex h-full flex-col gap-3 rounded-xl border bg-card p-6">
+   507→                      <StarRating rating={t.rating} />
+   508→                      <blockquote className="flex-1 text-sm leading-relaxed text-foreground/90">
+   509→                        &laquo; {t.text} &raquo;
+   510→                      </blockquote>
+   511→                      <footer>
+   512→                        <p className="text-sm font-semibold">{t.name}</p>
+   513→                        <p className="text-xs text-muted-foreground">
+   514→                          {t.city} — {t.product}
+   515→                        </p>
+   516→                      </footer>
+   517→                    </article>
+   518→                  </FadeIn>
+   519→                ))}
+   520→              </div>
+   521→            </section>
+   522→          )}
+   523→
+   524→          {/* 9. GALERIE DE RÉALISATIONS */}
+   525→          {data.gallery.length > 0 && (
+   526→            <section className="bg-secondary/60 py-14 sm:py-20">
+   527→              <div className="mx-auto w-full max-w-7xl px-4">
+   528→                <FadeIn>
+   529→                  <SectionTitle
+   530→                    overline="Galerie"
+   531→                    title="Nos réalisations"
+   532→                    subtitle="Quelques créations façonnées pour nos clients. Cliquez pour découvrir le produit."
+   533→                  />
+   534→                </FadeIn>
+   535→                <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+   536→                  {data.gallery.map((g, i) => (
+   537→                    <Link
+   538→                      key={g.slug}
+   539→                      to={`/produit/${g.slug}`}
+   540→                      className={`group relative overflow-hidden rounded-lg border bg-secondary ${
+   541→                        i === 0 ? 'aspect-square md:col-span-2 md:row-span-2' : 'aspect-square'
+   542→                      }`}
+   543→                      aria-label={`Découvrir la réalisation ${g.name}`}
+   544→                    >
+   545→                      <Image
+   546→                        src={g.image}
+   547→                        alt={`Réalisation artisanale : ${g.name}`}
+   548→                        fill
+   549→                        sizes={
+   550→                          i === 0
+   551→                            ? '(max-width: 768px) 50vw, 50vw'
+   552→                            : '(max-width: 768px) 50vw, 25vw'
+   553→                        }
+   554→                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+   555→                      />
+   556→                      <div
+   557→                        className="absolute inset-0 bg-noir/0 transition-colors group-hover:bg-noir/30"
+   558→                        aria-hidden="true"
+   559→                      />
+   560→                      <div className="absolute inset-x-0 bottom-0 translate-y-2 p-3 opacity-0 transition-all group-hover:translate-y-0 group-hover:opacity-100">
+   561→                        <span className="rounded-full bg-noir/80 px-3 py-1 text-xs text-ivory backdrop-blur">
+   562→                          {g.name}
+   563→                        </span>
+   564→                      </div>
+   565→                    </Link>
+   566→                  ))}
+   567→                </div>
+   568→              </div>
+   569→            </section>
+   570→          )}
+   571→
+   572→          {/* 10. SAVOIR-FAIRE ARTISANAL */}
+   573→          <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:py-20">
+   574→            <div className="grid items-center gap-8 lg:grid-cols-2">
+   575→              <FadeIn className="relative aspect-[4/3] overflow-hidden rounded-xl border">
+   576→                <Image
+   577→                  src="/images/savoir-faire.jpg"
+   578→                  alt="Mains d'artisan gravant délicatement un bijou à la main dans l'atelier"
+   579→                  fill
+   580→                  sizes="(max-width: 1024px) 100vw, 50vw"
+   581→                  className="object-cover"
+   582→                />
+   583→              </FadeIn>
+   584→              <FadeIn delay={0.1}>
+   585→                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+   586→                  Savoir-faire
+   587→                </p>
+   588→                <h2 className="font-display text-2xl font-bold sm:text-3xl">
+   589→                  Un artisanat d&apos;exception, façonné à la main
+   590→                </h2>
+   591→                <div className="mt-4 h-0.5 w-16 bg-gold" aria-hidden="true" />
+   592→                <p className="mt-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
+   593→                  Depuis notre atelier de Cotonou, nous travaillons le métal, le cuir et le bois
+   594→                  avec patience et précision. Chaque commande est une rencontre : la vôtre.
+   595→                </p>
+   596→                <ul className="mt-5 space-y-2 text-sm">
+   597→                  {CRAFT_POINTS.map((point) => (
+   598→                    <li key={point} className="flex items-start gap-2">
+   599→                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+   600→                      <span>{point}</span>
+   601→                    </li>
+   602→                  ))}
+   603→                </ul>
+   604→              </FadeIn>
+   605→            </div>
+   606→          </section>
+   607→
+   608→          {/* 11. LIVRAISON BÉNIN & AFRIQUE */}
+   609→          <section className="bg-secondary/60 py-14 sm:py-20">
+   610→            <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 lg:grid-cols-2">
+   611→              <FadeIn className="relative aspect-[4/3] overflow-hidden rounded-xl border lg:order-1">
+   612→                <Image
+   613→                  src="/images/livraison.jpg"
+   614→                  alt="Colis Alixco Luxe soigneusement emballé, prêt pour la livraison au Bénin et en Afrique"
+   615→                  fill
+   616→                  sizes="(max-width: 1024px) 100vw, 50vw"
+   617→                  className="object-cover"
+   618→                />
+   619→              </FadeIn>
+   620→              <FadeIn delay={0.1} className="lg:order-2">
+   621→                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+   622→                  Livraison
+   623→                </p>
+   624→                <h2 className="font-display text-2xl font-bold sm:text-3xl">
+   625→                  Livraison au Bénin et en Afrique
+   626→                </h2>
+   627→                <div className="mt-4 h-0.5 w-16 bg-gold" aria-hidden="true" />
+   628→                <ul className="mt-5 space-y-4">
+   629→                  {DELIVERY_POINTS.map((point) => {
+   630→                    const Icon = point.icon
+   631→                    return (
+   632→                      <li key={point.title} className="flex items-start gap-3">
+   633→                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent">
+   634→                          <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
+   635→                        </span>
+   636→                        <div>
+   637→                          <p className="text-sm font-semibold">{point.title}</p>
+   638→                          <p className="text-sm text-muted-foreground">{point.text}</p>
+   639→                        </div>
+   640→                      </li>
+   641→                    )
+   642→                  })}
+   643→                </ul>
+   644→                <p className="mt-5 text-xs italic text-muted-foreground">
+   645→                  Tarifs réels configurés par l&apos;atelier, affichés avant paiement.
+   646→                </p>
+   647→              </FadeIn>
+   648→            </div>
+   649→          </section>
+   650→
+   651→          {/* 12. NEWSLETTER */}
+   652→          <section className="bg-accent py-14 sm:py-20">
+   653→            <div className="mx-auto flex w-full max-w-7xl flex-col items-center px-4 text-center">
+   654→              <FadeIn className="flex flex-col items-center">
+   655→                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-accent-foreground">
+   656→                  Newsletter
+   657→                </p>
+   658→                <h2 className="font-display text-2xl font-bold sm:text-3xl">Restons en contact</h2>
+   659→                <p className="mt-3 max-w-xl text-sm text-accent-foreground/80 sm:text-base">
+   660→                  Recevez en avant-première nos nouveautés, nos offres exclusives et nos idées
+   661→                  cadeaux personnalisées. Promis, pas de spam.
+   662→                </p>
+   663→                <div className="mt-6 w-full max-w-md">
+   664→                  <NewsletterForm light={false} />
+   665→                </div>
+   666→              </FadeIn>
+   667→            </div>
+   668→          </section>
+   669→        </>
+   670→      )}
+   671→    </div>
+   672→  )
+   673→}
+   674→

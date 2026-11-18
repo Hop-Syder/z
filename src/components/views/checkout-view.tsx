@@ -9,6 +9,7 @@ import { useCart } from '@/lib/store'
 import { useHydrated } from '@/lib/use-hydrated'
 import { formatXOF, delayLabel } from '@/lib/format'
 import { PAYMENT_METHODS, DELIVERY_MODES, COUNTRIES } from '@/lib/constants'
+import { useI18n } from '@/lib/i18n'
 import { EmptyState } from '@/components/shop/empty-state'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -71,11 +72,11 @@ type CheckoutForm = {
   appliedPromo: string
 }
 
-const STEPS: { n: number; label: string; icon: LucideIcon }[] = [
-  { n: 1, label: 'Identification', icon: User },
-  { n: 2, label: 'Coordonnées', icon: MapPin },
-  { n: 3, label: 'Livraison', icon: Truck },
-  { n: 4, label: 'Paiement', icon: CreditCard },
+const STEPS: { n: number; labelKey: string; icon: LucideIcon }[] = [
+  { n: 1, labelKey: 'co.step1.label', icon: User },
+  { n: 2, labelKey: 'co.step2.label', icon: MapPin },
+  { n: 3, labelKey: 'co.step3.label', icon: Truck },
+  { n: 4, labelKey: 'co.step4.label', icon: CreditCard },
 ]
 
 function emailValid(v: string): boolean {
@@ -83,6 +84,7 @@ function emailValid(v: string): boolean {
 }
 
 export function CheckoutView() {
+  const { t, lang } = useI18n()
   const hydrated = useHydrated()
   const items = useCart((s) => s.items)
   const cartClear = useCart((s) => s.clear)
@@ -143,13 +145,13 @@ export function CheckoutView() {
         setQuote(q)
       } catch (err) {
         toast.error(
-          err instanceof ApiError ? err.message : 'Impossible de calculer le récapitulatif.'
+          err instanceof ApiError ? err.message : t('co.quote.error')
         )
       } finally {
         setLoadingQuote(false)
       }
     },
-    []
+    [t]
   )
 
   const applyAccount = useCallback((acc: AccountDTO) => {
@@ -237,28 +239,28 @@ export function CheckoutView() {
   function validateStep1(): string[] {
     const missing: string[] = []
     if (form.guestMode === 'guest') {
-      if (!form.customerName.trim()) missing.push('Nom et prénom')
-      if (!emailValid(form.customerEmail.trim())) missing.push('E-mail valide')
-      if (!form.customerPhone.trim()) missing.push('Téléphone')
+      if (!form.customerName.trim()) missing.push(t('co.name.label'))
+      if (!emailValid(form.customerEmail.trim())) missing.push(t('co.email.valid'))
+      if (!form.customerPhone.trim()) missing.push(t('co.missing.phone'))
     } else if (!account) {
-      missing.push('Connexion à votre compte (ou commandez en invité)')
+      missing.push(t('co.missing.auth'))
     }
     return missing
   }
 
   function validateStep2(): string[] {
     const missing: string[] = []
-    if (!form.country.trim()) missing.push('Pays')
-    if (!form.city.trim()) missing.push('Ville')
-    if (!form.quarter.trim()) missing.push('Quartier')
-    if (!form.street.trim()) missing.push('Rue ou repère')
+    if (!form.country.trim()) missing.push(t('co.country'))
+    if (!form.city.trim()) missing.push(t('co.city'))
+    if (!form.quarter.trim()) missing.push(t('co.quarter'))
+    if (!form.street.trim()) missing.push(t('co.street'))
     return missing
   }
 
   function continueFromStep1() {
     const missing = validateStep1()
     if (missing.length) {
-      toast.error(`Champs manquants ou invalides : ${missing.join(', ')}.`)
+      toast.error(t('co.missing.fields', { fields: missing.join(', ') }))
       return
     }
     setStep(2)
@@ -267,7 +269,7 @@ export function CheckoutView() {
   function continueFromStep2() {
     const missing = validateStep2()
     if (missing.length) {
-      toast.error(`Champs manquants ou invalides : ${missing.join(', ')}.`)
+      toast.error(t('co.missing.fields', { fields: missing.join(', ') }))
       return
     }
     void (async () => {
@@ -278,11 +280,11 @@ export function CheckoutView() {
 
   function continueFromStep3() {
     if (!quote) {
-      toast.error('Le récapitulatif est en cours de calcul, veuillez patienter un instant.')
+      toast.error(t('co.quote.wait'))
       return
     }
     if (!form.shippingRateId && quote.shippingOptions.length > 0) {
-      toast.error('Choisissez un mode de livraison pour continuer.')
+      toast.error(t('co.ship.choose'))
       return
     }
     setStep(4)
@@ -293,19 +295,19 @@ export function CheckoutView() {
     const email = authForm.email.trim()
     const password = authForm.password
     if (authMode === 'register' && !authForm.name.trim()) {
-      toast.error('Veuillez indiquer votre nom et prénom.')
+      toast.error(t('co.auth.nameRequired'))
       return
     }
     if (!email || !password) {
-      toast.error('Veuillez saisir votre e-mail et votre mot de passe.')
+      toast.error(t('co.auth.credentials'))
       return
     }
     if (!emailValid(email)) {
-      toast.error('Veuillez saisir une adresse e-mail valide.')
+      toast.error(t('co.auth.emailInvalid'))
       return
     }
     if (authMode === 'register' && password.length < 6) {
-      toast.error('Le mot de passe doit contenir au moins 6 caractères.')
+      toast.error(t('co.auth.passwordShort'))
       return
     }
     setAuthLoading(true)
@@ -326,12 +328,12 @@ export function CheckoutView() {
         applyAccount(acc)
         toast.success(
           authMode === 'login'
-            ? 'Connexion réussie : vos informations ont été préremplies.'
-            : 'Compte créé avec succès. Bienvenue chez Alixco Luxe !'
+            ? t('co.auth.loginOk')
+            : t('co.auth.registerOk')
         )
       }
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Une erreur est survenue.')
+      toast.error(err instanceof ApiError ? err.message : t('co.auth.error'))
     } finally {
       setAuthLoading(false)
     }
@@ -347,7 +349,7 @@ export function CheckoutView() {
       street: a.street,
       deliveryInstructions: a.instructions || '',
     }))
-    toast.info('Adresse appliquée à votre commande.')
+    toast.info(t('co.address.applied'))
   }
 
   function selectShipping(id: string) {
@@ -358,11 +360,11 @@ export function CheckoutView() {
   async function applyPromo() {
     const code = form.promoCode.trim().toUpperCase()
     if (!code) {
-      toast.error('Veuillez saisir un code promotionnel.')
+      toast.error(t('co.promo.required'))
       return
     }
     if (!quote) {
-      toast.error("Le récapitulatif n'est pas encore prêt.")
+      toast.error(t('co.promo.notReady'))
       return
     }
     setPromoLoading(true)
@@ -371,11 +373,11 @@ export function CheckoutView() {
         code,
         subtotal: quote.totals.subtotal,
       })
-      toast.success(res.message || 'Code promotionnel appliqué.')
+      toast.success(res.message || t('co.promo.applied'))
       setForm((p) => ({ ...p, appliedPromo: code }))
       await loadQuote({ promoCode: code })
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Ce code promotionnel est invalide.')
+      toast.error(err instanceof ApiError ? err.message : t('co.promo.invalid'))
     } finally {
       setPromoLoading(false)
     }
@@ -386,12 +388,12 @@ export function CheckoutView() {
     const missing1 = validateStep1()
     const missing2 = validateStep2()
     if (missing1.length || missing2.length) {
-      toast.error('Veuillez compléter les étapes précédentes du tunnel de commande.')
+      toast.error(t('co.completeSteps'))
       setStep(missing1.length ? 1 : 2)
       return
     }
     if (!form.shippingRateId && quote.shippingOptions.length > 0) {
-      toast.error('Choisissez un mode de livraison avant de confirmer.')
+      toast.error(t('co.ship.chooseBefore'))
       setStep(3)
       return
     }
@@ -432,13 +434,13 @@ export function CheckoutView() {
       } catch {
         /* localStorage indisponible : on ignore */
       }
-      toast.success('Commande enregistrée !')
+      toast.success(t('co.order.saved'))
       window.location.hash = `/confirmation/${res.number}`
     } catch (err) {
       toast.error(
         err instanceof ApiError
           ? err.message
-          : "Impossible d'enregistrer la commande. Veuillez réessayer."
+          : t('co.order.error')
       )
     } finally {
       setSubmitting(false)
@@ -463,28 +465,27 @@ export function CheckoutView() {
       <div className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-6">
         <EmptyState
           icon={ShoppingBag}
-          title="Votre panier est vide"
-          description="Ajoutez une création à votre panier pour finaliser votre commande."
-          actionLabel="Découvrir nos créations"
+          title={t('cart.empty.title')}
+          description={t('co.empty.text')}
+          actionLabel={t('home.cta.catalog')}
           actionTo="/catalogue"
         />
       </div>
     )
   }
 
-  const shippingFreeLabel = quote?.freeShippingApplied ? 'Offerte' : 'Gratuit'
+  const shippingFreeLabel = quote?.freeShippingApplied ? t('co.ship.included') : t('co.ship.free')
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
 
-      <h1 className="font-display text-2xl font-bold sm:text-3xl">Finaliser ma commande</h1>
+      <h1 className="font-display text-2xl font-bold sm:text-3xl">{t('co.title')}</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Paiement en FCFA, validé par l&apos;atelier après confirmation. Chaque étape est
-        enregistrée en toute sécurité.
+        {t('co.subtitle')}
       </p>
 
       {/* Stepper */}
-      <ol className="mt-6 flex items-center" aria-label="Étapes de la commande">
+      <ol className="mt-6 flex items-center" aria-label={t('co.steps.aria')}>
         {STEPS.map((s, idx) => {
           const Icon = s.icon
           const done = s.n < step
@@ -497,7 +498,11 @@ export function CheckoutView() {
                 onClick={() => setStep(s.n)}
                 className="flex items-center gap-2 disabled:cursor-default"
                 aria-current={current ? 'step' : undefined}
-                aria-label={`Étape ${s.n} : ${s.label}${done ? ' (terminée)' : ''}`}
+                aria-label={
+                  done
+                    ? t('co.step.ariaDone', { n: s.n, label: t(s.labelKey) })
+                    : t('co.step.aria', { n: s.n, label: t(s.labelKey) })
+                }
               >
                 <span
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm font-semibold transition-colors ${
@@ -515,7 +520,7 @@ export function CheckoutView() {
                     current ? 'font-semibold text-foreground' : done ? 'text-foreground' : 'text-muted-foreground'
                   }`}
                 >
-                  {s.label}
+                  {t(s.labelKey)}
                 </span>
               </button>
               {idx < STEPS.length - 1 ? (
@@ -536,9 +541,9 @@ export function CheckoutView() {
           {step === 1 ? (
             <Card>
               <CardContent className="p-4 sm:p-6">
-                <h2 className="font-display text-lg font-semibold">Identification</h2>
+                <h2 className="font-display text-lg font-semibold">{t('co.step1.label')}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Choisissez comment vous identifier pour cette commande.
+                  {t('co.s1.subtitle')}
                 </p>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -554,9 +559,9 @@ export function CheckoutView() {
                   >
                     <User className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                     <span>
-                      <span className="block text-sm font-semibold">Commander en tant qu&apos;invité</span>
+                      <span className="block text-sm font-semibold">{t('co.guest.title')}</span>
                       <span className="mt-0.5 block text-xs text-muted-foreground">
-                        Rapide, sans mot de passe : vos coordonnées suffisent.
+                        {t('co.guest.text')}
                       </span>
                     </span>
                   </button>
@@ -572,9 +577,9 @@ export function CheckoutView() {
                   >
                     <LogIn className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                     <span>
-                      <span className="block text-sm font-semibold">Se connecter</span>
+                      <span className="block text-sm font-semibold">{t('co.login')}</span>
                       <span className="mt-0.5 block text-xs text-muted-foreground">
-                        Retrouvez vos adresses et suivez vos commandes dans votre espace client.
+                        {t('co.login.text')}
                       </span>
                     </span>
                   </button>
@@ -583,45 +588,45 @@ export function CheckoutView() {
                 {form.guestMode === 'guest' ? (
                   <div className="mt-5 grid gap-4 sm:grid-cols-2">
                     <div className="sm:col-span-2">
-                      <Label htmlFor="co-name">Nom et prénom</Label>
+                      <Label htmlFor="co-name">{t('co.name.label')}</Label>
                       <Input
                         id="co-name"
                         className="mt-1.5 h-11"
                         value={form.customerName}
                         onChange={(e) => setForm((p) => ({ ...p, customerName: e.target.value }))}
-                        placeholder="Ex. Aïcha Kponou"
+                        placeholder={t('co.name.placeholder')}
                         autoComplete="name"
                       />
                     </div>
                     <div>
-                      <Label htmlFor="co-email">E-mail</Label>
+                      <Label htmlFor="co-email">{t('co.email.label')}</Label>
                       <Input
                         id="co-email"
                         type="email"
                         className="mt-1.5 h-11"
                         value={form.customerEmail}
                         onChange={(e) => setForm((p) => ({ ...p, customerEmail: e.target.value }))}
-                        placeholder="vous@email.com"
+                        placeholder={t('co.email.placeholder')}
                         autoComplete="email"
                       />
                     </div>
                     <div>
-                      <Label htmlFor="co-phone">Téléphone (WhatsApp si possible)</Label>
+                      <Label htmlFor="co-phone">{t('co.phone.label')}</Label>
                       <Input
                         id="co-phone"
                         type="tel"
                         className="mt-1.5 h-11"
                         value={form.customerPhone}
                         onChange={(e) => setForm((p) => ({ ...p, customerPhone: e.target.value }))}
-                        placeholder="Ex. +229 97 00 00 00"
+                        placeholder={t('co.phone.placeholder')}
                         autoComplete="tel"
                       />
                     </div>
                   </div>
                 ) : account ? (
                   <div className="mt-5 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">
-                    Connecté en tant que <strong>{account.name}</strong> ({account.email}). Vos
-                    adresses enregistrées seront disponibles à l&apos;étape suivante.
+                    {t('co.loggedIn.a')} <strong>{account.name}</strong> ({account.email}).{' '}
+                    {t('co.loggedIn.b')}
                   </div>
                 ) : (
                   <form onSubmit={handleAuth} className="mt-5 space-y-3">
@@ -631,7 +636,7 @@ export function CheckoutView() {
                         className={`font-medium ${authMode === 'login' ? 'text-primary underline underline-offset-4' : 'text-muted-foreground hover:text-foreground'}`}
                         onClick={() => setAuthMode('login')}
                       >
-                        J&apos;ai déjà un compte
+                        {t('co.haveAccount')}
                       </button>
                       <span className="text-muted-foreground">·</span>
                       <button
@@ -639,14 +644,14 @@ export function CheckoutView() {
                         className={`font-medium ${authMode === 'register' ? 'text-primary underline underline-offset-4' : 'text-muted-foreground hover:text-foreground'}`}
                         onClick={() => setAuthMode('register')}
                       >
-                        Créer un compte
+                        {t('co.createAccount')}
                       </button>
                     </div>
 
                     {authMode === 'register' ? (
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>
-                          <Label htmlFor="auth-name">Nom et prénom</Label>
+                          <Label htmlFor="auth-name">{t('co.name.label')}</Label>
                           <Input
                             id="auth-name"
                             className="mt-1.5 h-11"
@@ -656,7 +661,7 @@ export function CheckoutView() {
                           />
                         </div>
                         <div>
-                          <Label htmlFor="auth-phone">Téléphone (facultatif)</Label>
+                          <Label htmlFor="auth-phone">{t('co.phone.optional')}</Label>
                           <Input
                             id="auth-phone"
                             type="tel"
@@ -671,7 +676,7 @@ export function CheckoutView() {
 
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div>
-                        <Label htmlFor="auth-email">E-mail</Label>
+                        <Label htmlFor="auth-email">{t('co.email.label')}</Label>
                         <Input
                           id="auth-email"
                           type="email"
@@ -682,7 +687,7 @@ export function CheckoutView() {
                         />
                       </div>
                       <div>
-                        <Label htmlFor="auth-password">Mot de passe</Label>
+                        <Label htmlFor="auth-password">{t('co.password')}</Label>
                         <Input
                           id="auth-password"
                           type="password"
@@ -696,14 +701,14 @@ export function CheckoutView() {
 
                     <Button type="submit" className="h-11" disabled={authLoading}>
                       {authLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                      {authMode === 'login' ? 'Se connecter' : 'Créer mon compte'}
+                      {authMode === 'login' ? t('co.login') : t('co.createAccount.submit')}
                     </Button>
                   </form>
                 )}
 
                 <div className="mt-6 flex justify-end">
                   <Button className="h-11" onClick={continueFromStep1}>
-                    Continuer
+                    {t('co.continue')}
                     <ChevronRight className="ml-1 h-4 w-4" />
                   </Button>
                 </div>
@@ -715,21 +720,21 @@ export function CheckoutView() {
           {step === 2 ? (
             <Card>
               <CardContent className="p-4 sm:p-6">
-                <h2 className="font-display text-lg font-semibold">Coordonnées de livraison</h2>
+                <h2 className="font-display text-lg font-semibold">{t('co.s2.title')}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Où devons-nous livrer votre création ?
+                  {t('co.s2.subtitle')}
                 </p>
 
                 {account && account.addresses.length > 0 ? (
                   <div className="mt-4 space-y-2">
-                    <p className="text-sm font-medium">Vos adresses enregistrées</p>
+                    <p className="text-sm font-medium">{t('co.savedAddresses')}</p>
                     {account.addresses.map((a) => (
                       <div
                         key={a.id}
                         className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
                       >
                         <div className="min-w-0 text-sm">
-                          <p className="font-semibold">{a.label || 'Adresse'}</p>
+                          <p className="font-semibold">{a.label || t('co.address.default')}</p>
                           <p className="text-xs text-muted-foreground">
                             {[a.country, a.city, a.commune, a.quarter, a.street]
                               .filter(Boolean)
@@ -742,7 +747,7 @@ export function CheckoutView() {
                           className="min-h-11 sm:min-h-9"
                           onClick={() => applyAddress(a)}
                         >
-                          Utiliser
+                          {t('co.address.use')}
                         </Button>
                       </div>
                     ))}
@@ -761,20 +766,20 @@ export function CheckoutView() {
                         }))
                       }
                     >
-                      Saisir une nouvelle adresse
+                      {t('co.address.new')}
                     </Button>
                   </div>
                 ) : null}
 
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   <div>
-                    <Label htmlFor="co-country">Pays</Label>
+                    <Label htmlFor="co-country">{t('co.country')}</Label>
                     <Select
                       value={form.country}
                       onValueChange={(v) => setForm((p) => ({ ...p, country: v }))}
                     >
                       <SelectTrigger id="co-country" className="mt-1.5 h-11">
-                        <SelectValue placeholder="Choisissez votre pays" />
+                        <SelectValue placeholder={t('co.country.placeholder')} />
                       </SelectTrigger>
                       <SelectContent>
                         {COUNTRIES.map((c) => (
@@ -786,47 +791,47 @@ export function CheckoutView() {
                     </Select>
                   </div>
                   <div>
-                    <Label htmlFor="co-city">Ville</Label>
+                    <Label htmlFor="co-city">{t('co.city')}</Label>
                     <Input
                       id="co-city"
                       className="mt-1.5 h-11"
                       value={form.city}
                       onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))}
-                      placeholder="Ex. Cotonou"
+                      placeholder={t('co.city.placeholder')}
                     />
                   </div>
                   <div>
-                    <Label htmlFor="co-commune">Commune / région</Label>
+                    <Label htmlFor="co-commune">{t('co.commune')}</Label>
                     <Input
                       id="co-commune"
                       className="mt-1.5 h-11"
                       value={form.commune}
                       onChange={(e) => setForm((p) => ({ ...p, commune: e.target.value }))}
-                      placeholder="Ex. Cotonou"
+                      placeholder={t('co.city.placeholder')}
                     />
                   </div>
                   <div>
-                    <Label htmlFor="co-quarter">Quartier</Label>
+                    <Label htmlFor="co-quarter">{t('co.quarter')}</Label>
                     <Input
                       id="co-quarter"
                       className="mt-1.5 h-11"
                       value={form.quarter}
                       onChange={(e) => setForm((p) => ({ ...p, quarter: e.target.value }))}
-                      placeholder="Ex. Fidjrossè"
+                      placeholder={t('co.quarter.placeholder')}
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <Label htmlFor="co-street">Rue ou repère</Label>
+                    <Label htmlFor="co-street">{t('co.street')}</Label>
                     <Input
                       id="co-street"
                       className="mt-1.5 h-11"
                       value={form.street}
                       onChange={(e) => setForm((p) => ({ ...p, street: e.target.value }))}
-                      placeholder="Ex. Rue 12.345, après la pharmacie du marché"
+                      placeholder={t('co.street.placeholder')}
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <Label htmlFor="co-instructions">Instructions pour le livreur (facultatif)</Label>
+                    <Label htmlFor="co-instructions">{t('co.instructions')}</Label>
                     <Textarea
                       id="co-instructions"
                       className="mt-1.5 min-h-20"
@@ -834,18 +839,18 @@ export function CheckoutView() {
                       onChange={(e) =>
                         setForm((p) => ({ ...p, deliveryInstructions: e.target.value }))
                       }
-                      placeholder="Ex. Sonner à la grille verte, appeler avant d'arriver…"
+                      placeholder={t('co.instructions.placeholder')}
                     />
                   </div>
                 </div>
 
                 <div className="mt-6 flex justify-between">
                   <Button variant="ghost" className="h-11" onClick={() => setStep(1)}>
-                    Retour
+                    {t('common.back')}
                   </Button>
                   <Button className="h-11" onClick={continueFromStep2} disabled={loadingQuote}>
                     {loadingQuote ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    Continuer
+                    {t('co.continue')}
                     <ChevronRight className="ml-1 h-4 w-4" />
                   </Button>
                 </div>
@@ -857,23 +862,23 @@ export function CheckoutView() {
           {step === 3 && quote ? (
             <Card>
               <CardContent className="p-4 sm:p-6">
-                <h2 className="font-display text-lg font-semibold">Mode de livraison</h2>
+                <h2 className="font-display text-lg font-semibold">{t('co.s3.title')}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Destination : <strong>{form.country}</strong>
+                  {t('co.destination')} <strong>{form.country}</strong>
                   {form.city ? ` — ${form.city}` : ''}{' '}
                   <button
                     type="button"
                     className="ml-1 font-medium text-primary underline underline-offset-4"
                     onClick={() => setStep(2)}
                   >
-                    Modifier
+                    {t('co.edit')}
                   </button>
                 </p>
 
                 {hasQuoteErrors ? (
                   <Alert variant="destructive" className="mt-4">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertTitle>Complétez la personnalisation</AlertTitle>
+                    <AlertTitle>{t('co.errors.title')}</AlertTitle>
                     <AlertDescription>
                       <ul className="mt-1 list-disc space-y-1.5 pl-4">
                         {errorItems.map((it) => (
@@ -884,7 +889,7 @@ export function CheckoutView() {
                                 to={`/produit/${it.slug}`}
                                 className="font-semibold underline underline-offset-4"
                               >
-                                Corriger
+                                {t('co.fix')}
                               </Link>
                             ) : null}
                           </li>
@@ -895,12 +900,12 @@ export function CheckoutView() {
                 ) : quote.shippingNotAvailable ? (
                   <Alert className="mt-4 border-amber-300 bg-amber-50 text-amber-900">
                     <AlertTriangle className="h-4 w-4" />
-                    <AlertTitle>Livraison à organiser pour cette destination</AlertTitle>
+                    <AlertTitle>{t('co.ship.unavailable.title')}</AlertTitle>
                     <AlertDescription>
                       {quote.shippingMessage ||
-                        "Aucun tarif de livraison n'est configuré pour cette destination."}
+                        t('co.ship.unavailable.text')}
                       <Button asChild variant="outline" className="mt-3 h-11 border-amber-400 text-amber-900 hover:bg-amber-100">
-                        <Link to="/sur-mesure">Demander un devis</Link>
+                        <Link to="/sur-mesure">{t('prod.quote.cta')}</Link>
                       </Button>
                     </AlertDescription>
                   </Alert>
@@ -909,7 +914,7 @@ export function CheckoutView() {
                     value={form.shippingRateId}
                     onValueChange={selectShipping}
                     className="mt-4 gap-2"
-                    aria-label="Choix du mode de livraison"
+                    aria-label={t('co.ship.aria')}
                   >
                     {quote.shippingOptions.map((o) => (
                       <Label
@@ -926,8 +931,8 @@ export function CheckoutView() {
                           </span>
                           <span className="mt-0.5 block text-xs text-muted-foreground">
                             {o.mode === 'retrait'
-                              ? 'À retirer dès que votre création est prête'
-                              : `Livraison en ${delayLabel(o.daysMin, o.daysMax)}`}
+                              ? t('co.ship.pickup')
+                              : t('co.ship.eta', { days: delayLabel(o.daysMin, o.daysMax, lang) })}
                           </span>
                         </span>
                         <span className="whitespace-nowrap text-sm font-semibold text-primary">
@@ -943,33 +948,33 @@ export function CheckoutView() {
                 {loadingQuote ? (
                   <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Recalcul des tarifs et des montants…
+                    {t('co.recalc')}
                   </p>
                 ) : null}
 
                 <div className="mt-5 rounded-md border bg-secondary/50 p-4">
                   <p className="flex items-center gap-2 font-semibold">
                     <Clock className="h-4 w-4 text-primary" />
-                    Délais estimés
+                    {t('co.delays.title')}
                   </p>
                   <dl className="mt-3 space-y-1.5 text-sm">
                     <div className="flex justify-between gap-2">
-                      <dt className="text-muted-foreground">Fabrication artisanale</dt>
-                      <dd>{delayLabel(fabricationDays, fabricationDays)}</dd>
+                      <dt className="text-muted-foreground">{t('co.delays.fabrication')}</dt>
+                      <dd>{delayLabel(fabricationDays, fabricationDays, lang)}</dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-muted-foreground">Préparation</dt>
-                      <dd>1 à 2 jours ouvrés</dd>
+                      <dt className="text-muted-foreground">{t('co.delays.prep')}</dt>
+                      <dd>{t('co.delays.prepDays')}</dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-muted-foreground">Transport</dt>
-                      <dd>{selectedOption ? delayLabel(transportMin, transportMax) : 'à choisir'}</dd>
+                      <dt className="text-muted-foreground">{t('co.delays.transport')}</dt>
+                      <dd>{selectedOption ? delayLabel(transportMin, transportMax, lang) : t('co.tbd')}</dd>
                     </div>
                     <Separator className="my-2" />
                     <div className="flex justify-between gap-2 font-semibold">
-                      <dt>Total estimé</dt>
+                      <dt>{t('co.delays.total')}</dt>
                       <dd>
-                        environ {totalDaysMin} à {totalDaysMax} jours (estimé)
+                        {t('co.delays.totalDays', { min: totalDaysMin, max: totalDaysMax })}
                       </dd>
                     </div>
                   </dl>
@@ -977,14 +982,14 @@ export function CheckoutView() {
 
                 <div className="mt-6 flex justify-between">
                   <Button variant="ghost" className="h-11" onClick={() => setStep(2)}>
-                    Retour
+                    {t('common.back')}
                   </Button>
                   <Button
                     className="h-11"
                     onClick={continueFromStep3}
                     disabled={loadingQuote || hasQuoteErrors}
                   >
-                    Continuer
+                    {t('co.continue')}
                     <ChevronRight className="ml-1 h-4 w-4" />
                   </Button>
                 </div>
@@ -996,22 +1001,22 @@ export function CheckoutView() {
           {step === 4 && quote ? (
             <Card>
               <CardContent className="p-4 sm:p-6">
-                <h2 className="font-display text-lg font-semibold">Moyen de paiement</h2>
+                <h2 className="font-display text-lg font-semibold">{t('co.s4.title')}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Choisissez comment vous souhaitez régler votre commande.
+                  {t('co.s4.subtitle')}
                 </p>
 
                 {!settings ? (
                   <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Chargement des moyens de paiement…
+                    {t('co.payment.loading')}
                   </p>
                 ) : (
                   <RadioGroup
                     value={form.paymentMethod}
                     onValueChange={(v) => setForm((p) => ({ ...p, paymentMethod: v }))}
                     className="mt-4 gap-2"
-                    aria-label="Choix du moyen de paiement"
+                    aria-label={t('co.payment.aria')}
                   >
                     <Label
                       htmlFor="pay-mobile"
@@ -1073,7 +1078,7 @@ export function CheckoutView() {
                         <span className="mt-0.5 block text-xs text-muted-foreground">
                           {settings.cardsEnabled
                             ? PAYMENT_METHODS.card.description
-                            : 'Solution de paiement en cours d\'activation'}
+                            : t('co.payment.cardPending')}
                         </span>
                       </span>
                     </Label>
@@ -1101,18 +1106,15 @@ export function CheckoutView() {
 
                 <Alert className="mt-5 border-amber-300 bg-amber-50 text-amber-900">
                   <ShieldCheck className="h-4 w-4" />
-                  <AlertTitle>Transparence sur le paiement</AlertTitle>
+                  <AlertTitle>{t('co.payment.notice.title')}</AlertTitle>
                   <AlertDescription>
-                    Votre commande est enregistrée avec le statut « Paiement en attente » et ne sera
-                    marquée comme payée qu&apos;après confirmation effective par l&apos;atelier. Les
-                    instructions sont envoyées par e-mail ; une confirmation est également possible
-                    via WhatsApp.
+                    {t('co.payment.notice.text')}
                   </AlertDescription>
                 </Alert>
 
                 <div className="mt-6 flex justify-between">
                   <Button variant="ghost" className="h-11" onClick={() => setStep(3)}>
-                    Retour
+                    {t('common.back')}
                   </Button>
                 </div>
               </CardContent>
@@ -1134,7 +1136,7 @@ export function CheckoutView() {
         <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
           <Card>
             <CardContent className="p-4 sm:p-5">
-              <h2 className="font-display text-lg font-semibold">Récapitulatif</h2>
+              <h2 className="font-display text-lg font-semibold">{t('cart.summary.title')}</h2>
 
               {loadingQuote && !quote ? (
                 <div className="mt-4 space-y-3">
@@ -1157,7 +1159,7 @@ export function CheckoutView() {
                           {it.image ? (
                             <Image
                               src={it.image}
-                              alt={`Photo de ${it.name}`}
+                              alt={t('cart.item.photo', { name: it.name })}
                               fill
                               sizes="56px"
                               className="object-cover"
@@ -1168,7 +1170,7 @@ export function CheckoutView() {
                           <p className="truncate text-sm font-medium">{it.name}</p>
                           <p className="text-xs text-muted-foreground">
                             × {it.quantity}
-                            {it.unitCustomizationPrice > 0 ? ' · personnalisé' : ''}
+                            {it.unitCustomizationPrice > 0 ? t('co.item.customized') : ''}
                           </p>
                         </div>
                         <p className="whitespace-nowrap text-sm font-semibold">
@@ -1182,34 +1184,34 @@ export function CheckoutView() {
 
                   <div className="space-y-1.5 text-sm">
                     <div className="flex justify-between gap-2">
-                      <span className="text-muted-foreground">Sous-total articles</span>
+                      <span className="text-muted-foreground">{t('cart.subtotal')}</span>
                       <span>{formatXOF(articlesSubtotal)}</span>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <span className="text-muted-foreground">Personnalisation</span>
+                      <span className="text-muted-foreground">{t('cart.customization')}</span>
                       <span>{formatXOF(quote.customizationTotal)}</span>
                     </div>
                     {quote.totals.discount > 0 ? (
                       <div className="flex justify-between gap-2 font-medium text-emerald-700">
                         <span>
-                          Remise {quote.promo?.code ? `(${quote.promo.code})` : ''}
+                          {t('co.discount')} {quote.promo?.code ? `(${quote.promo.code})` : ''}
                         </span>
                         <span>-{formatXOF(quote.totals.discount)}</span>
                       </div>
                     ) : null}
                     <div className="flex justify-between gap-2">
-                      <span className="text-muted-foreground">Livraison</span>
+                      <span className="text-muted-foreground">{t('co.shipping')}</span>
                       <span>
                         {selectedOption
                           ? quote.totals.shipping === 0
                             ? shippingFreeLabel
                             : formatXOF(quote.totals.shipping)
-                          : 'à choisir'}
+                          : t('co.tbd')}
                       </span>
                     </div>
                     <Separator className="my-2" />
                     <div className="flex justify-between gap-2 text-base font-bold">
-                      <span>TOTAL</span>
+                      <span>{t('co.total')}</span>
                       <span className="text-primary">{formatXOF(quote.totals.total)}</span>
                     </div>
                   </div>
@@ -1219,7 +1221,7 @@ export function CheckoutView() {
                       variant="outline"
                       className="mt-3 border-emerald-300 bg-emerald-50 text-emerald-800"
                     >
-                      Code {quote.promo.code} appliqué
+                      {t('co.promo.badge', { code: quote.promo.code })}
                     </Badge>
                   ) : null}
                 </>
@@ -1228,7 +1230,7 @@ export function CheckoutView() {
               <div className="mt-5 rounded-md border bg-secondary/40 p-3">
                 <Label htmlFor="promo" className="flex items-center gap-1.5 text-sm">
                   <Tag className="h-3.5 w-3.5 text-primary" />
-                  Code promotionnel
+                  {t('co.promo.label')}
                 </Label>
                 <div className="mt-2 flex gap-2">
                   <Input
@@ -1238,7 +1240,7 @@ export function CheckoutView() {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, promoCode: e.target.value.toUpperCase() }))
                     }
-                    placeholder="Ex. ALXCO10"
+                    placeholder={t('co.promo.placeholder')}
                   />
                   <Button
                     type="button"
@@ -1250,7 +1252,7 @@ export function CheckoutView() {
                     {promoLoading ? (
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                     ) : (
-                      'Appliquer'
+                      t('co.promo.apply')
                     )}
                   </Button>
                 </div>
@@ -1269,11 +1271,10 @@ export function CheckoutView() {
                 }
               >
                 {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Confirmer ma commande
+                {t('co.confirm')}
               </Button>
               <p className="mt-3 text-xs text-muted-foreground">
-                En confirmant, vous acceptez d&apos;être contacté par l&apos;atelier pour valider
-                votre personnalisation puis votre paiement.
+                {t('co.confirm.note')}
               </p>
             </CardContent>
           </Card>
