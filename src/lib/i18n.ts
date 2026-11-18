@@ -240,13 +240,16 @@ const DICT: Record<string, Entry> = {
     'Every creation is unique and signed by the artisan who made it',
   ],
   'home.delivery.overline': ['Livraison', 'Delivery'],
-  'home.delivery.title': ['Livraison au Bénin et en Afrique', 'Delivery in Benin and Africa'],
+  'home.delivery.title': [
+    'Livraison Cotonou, Lomé, Abidjan, Dakar & partout en Afrique',
+    'Delivery to Cotonou, Lomé, Abidjan, Dakar & across Africa',
+  ],
   'home.delivery.p1.title': ['Cotonou en 24 à 72 heures', 'Cotonou within 24 to 72 hours'],
   'home.delivery.p1.text': ['Livraison rapide dans tout le Grand Cotonou.', 'Fast delivery across Greater Cotonou.'],
-  'home.delivery.p2.title': ['Partenaires en sous-région', 'Partners in the sub-region'],
+  'home.delivery.p2.title': ['Grandes villes desservies', 'Major cities served'],
   'home.delivery.p2.text': [
-    "Expéditions suivies vers le Togo, le Niger, le Ghana, le Nigeria, la Côte d'Ivoire et au-delà.",
-    'Tracked shipments to Togo, Niger, Ghana, Nigeria, Côte d’Ivoire and beyond.',
+    "Expéditions suivies vers Lomé, Accra, Lagos, Abidjan, Dakar, Niamey, Ouagadougou, Bamako, Douala et au-delà.",
+    'Tracked shipments to Lomé, Accra, Lagos, Abidjan, Dakar, Niamey, Ouagadougou, Bamako, Douala and beyond.',
   ],
   'home.delivery.p3.title': ['Suivi de commande en ligne', 'Online order tracking'],
   'home.delivery.p3.text': [
@@ -477,6 +480,23 @@ const DICT: Record<string, Entry> = {
   'co.missing.fields': ['Champs manquants ou invalides : {fields}.', 'Missing or invalid fields: {fields}.'],
   'co.country': ['Pays', 'Country'],
   'co.city': ['Ville', 'City'],
+  'co.city.placeholder': ['Ex. : Cotonou, Lomé, Abidjan, Dakar…', 'E.g.: Cotonou, Lomé, Abidjan, Dakar…'],
+  'co.city.served': ['Villes desservies : {cities}…', 'Served cities: {cities}…'],
+  'co.city.servedMore': ['{count} villes desservies dans ce pays', '{count} cities served in this country'],
+  'co.city.unknown': [
+    '« {city} » ne fait pas partie des villes référencées de {country} : le tarif national du pays s\'appliquera automatiquement.',
+    '“{city}” is not among the referenced cities of {country}: the national rate will apply automatically.',
+  ],
+  'co.country.zoneHint': [
+    'Nous livrons au Bénin, au Togo, en Côte d\'Ivoire, au Sénégal, au Niger et dans plus de 20 pays d\'Afrique.',
+    'We deliver to Benin, Togo, Ivory Coast, Senegal, Niger and more than 20 African countries.',
+  ],
+  'co.destination.zone': ['Zone de livraison', 'Delivery zone'],
+  'zone.benin': ['Bénin — atelier & national', 'Benin — workshop & nationwide'],
+  'zone.sous-region': ['Sous-région directe', 'Direct sub-region'],
+  'zone.afrique-ouest': ['Afrique de l\'Ouest', 'West Africa'],
+  'zone.afrique-centrale': ['Afrique centrale', 'Central Africa'],
+  'zone.autre': ['Autres destinations', 'Other destinations'],
   'co.quarter': ['Quartier', 'Neighborhood'],
   'co.street': ['Rue ou repère', 'Street or landmark'],
   'co.quote.wait': [
@@ -570,7 +590,6 @@ const DICT: Record<string, Entry> = {
   'co.address.use': ['Utiliser', 'Use'],
   'co.address.new': ['Saisir une nouvelle adresse', 'Enter a new address'],
   'co.country.placeholder': ['Choisissez votre pays', 'Choose your country'],
-  'co.city.placeholder': ['Ex. Cotonou', 'e.g. Cotonou'],
   'co.commune': ['Commune / région', 'Commune / region'],
   'co.quarter.placeholder': ['Ex. Fidjrossè', 'e.g. Fidjrossè'],
   'co.street.placeholder': [

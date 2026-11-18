@@ -98,6 +98,7 @@ export type ShippingOption = {
   id: string
   country: string
   city: string
+  zone?: string
   mode: string
   carrier: string
   price: number

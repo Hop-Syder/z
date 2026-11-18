@@ -12,6 +12,7 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
   const data: Record<string, unknown> = {}
   if (typeof body?.country === 'string') data.country = body.country
   if (typeof body?.city === 'string') data.city = body.city
+  if (typeof body?.zone === 'string') data.zone = body.zone
   if (typeof body?.mode === 'string') data.mode = body.mode
   if (typeof body?.carrier === 'string') data.carrier = body.carrier
   if (body?.price !== undefined) data.price = Math.max(0, Number(body.price) || 0)

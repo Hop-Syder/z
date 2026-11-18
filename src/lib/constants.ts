@@ -71,10 +71,167 @@ export const CUSTOM_REQUEST_STATUS: Record<string, { label: string; color: strin
   refusee: { label: 'Refusée / abandonnée', color: 'bg-red-100 text-red-800 border-red-300' },
 }
 
-export const COUNTRIES = [
-  'Bénin', 'Togo', 'Niger', 'Burkina Faso', 'Ghana', 'Nigeria', 'Côte d\'Ivoire',
-  'Sénégal', 'Mali', 'Cameroun', 'Guinée', 'Gabon', 'Autre pays d\'Afrique',
+/* ----------------------------------------------------------------------------
+ * Zones de livraison — Afrique de l'Ouest & Centrale
+ * L'atelier est basé à Cotonou (Bénin) ; les grandes villes africaines
+ * bénéficient de tarifs dédiés, chaque pays garde un tarif national de repli.
+ * -------------------------------------------------------------------------- */
+
+export type ShippingZone = {
+  id: string
+  label: string
+  description: string
+}
+
+/** Zones organisées du plus proche au plus lointain de l'atelier. */
+export const SHIPPING_ZONES: ShippingZone[] = [
+  {
+    id: 'benin',
+    label: 'Bénin',
+    description: 'Atelier de Cotonou : tarifs les plus avantageux, retrait possible à l\'atelier.',
+  },
+  {
+    id: 'sous-region',
+    label: 'Sous-région directe',
+    description: 'Pays frontaliers : Togo, Niger, Burkina Faso, Ghana, Nigeria.',
+  },
+  {
+    id: 'afrique-ouest',
+    label: 'Afrique de l\'Ouest',
+    description: 'Côte d\'Ivoire, Sénégal, Mali, Guinée et pays voisins.',
+  },
+  {
+    id: 'afrique-centrale',
+    label: 'Afrique centrale',
+    description: 'Cameroun, Gabon, Congo et pays du bassin du Congo.',
+  },
+  {
+    id: 'autre',
+    label: 'Autres destinations',
+    description: 'Destination non couverte : un devis de livraison est proposé.',
+  },
 ]
+
+/** Pays → zone (identifiant de SHIPPING_ZONES). */
+export const COUNTRY_ZONE: Record<string, string> = {
+  'Bénin': 'benin',
+  'Togo': 'sous-region',
+  'Niger': 'sous-region',
+  'Burkina Faso': 'sous-region',
+  'Ghana': 'sous-region',
+  'Nigeria': 'sous-region',
+  'Côte d\'Ivoire': 'afrique-ouest',
+  'Sénégal': 'afrique-ouest',
+  'Mali': 'afrique-ouest',
+  'Guinée': 'afrique-ouest',
+  'Guinée-Bissau': 'afrique-ouest',
+  'Gambie': 'afrique-ouest',
+  'Sierra Leone': 'afrique-ouest',
+  'Liberia': 'afrique-ouest',
+  'Mauritanie': 'afrique-ouest',
+  'Cap-Vert': 'afrique-ouest',
+  'Cameroun': 'afrique-centrale',
+  'Gabon': 'afrique-centrale',
+  'Congo': 'afrique-centrale',
+  'République démocratique du Congo': 'afrique-centrale',
+  'Tchad': 'afrique-centrale',
+  'République centrafricaine': 'afrique-centrale',
+  'Guinée équatoriale': 'afrique-centrale',
+  'Autre pays d\'Afrique': 'autre',
+}
+
+/** Villes desservies par pays (autocomplétion + correspondance des tarifs). */
+export const CITIES_BY_COUNTRY: Record<string, string[]> = {
+  'Bénin': [
+    'Cotonou', 'Porto-Novo', 'Abomey-Calavi', 'Godomey', 'Sèmè-Kpodji', 'Ouidah',
+    'Akpro-Missérété', 'Adjarra', 'Avrankou', 'Allada', 'Tori-Bossito', 'Zè',
+    'Comè', 'Kétou', 'Pobè', 'Covè', 'Lokossa', 'Athiémé', 'Aplahoué', 'Dogbo',
+    'Grand-Popo', 'Houéyogbé', 'Bantè', 'Abomey', 'Bohicon', 'Djidja', 'Savalou',
+    'Savè', 'Dassa-Zoumè', 'Ouèssè', 'Zagnanado', 'Parakou', 'Tchaourou', 'Nikki',
+    'Pèrèrè', 'Kalalé', 'Bembèrèkè', 'Kandi', 'Malanville', 'Banikoara',
+    'Ségbana', 'Natitingou', 'Djougou', 'Kouandé', 'Matéri', 'Kérou', 'Copargo',
+    'Bassila', 'Sinendé',
+  ],
+  'Togo': [
+    'Lomé', 'Kara', 'Sokodé', 'Kpalimé', 'Atakpamé', 'Aného', 'Tsévié', 'Vogan',
+    'Badou', 'Bassar', 'Dapaong', 'Cinkassé',
+  ],
+  'Niger': [
+    'Niamey', 'Maradi', 'Zinder', 'Tahoua', 'Dosso', 'Agadez', 'Birni-N\'Konni',
+    'Dogondoutchi',
+  ],
+  'Burkina Faso': [
+    'Ouagadougou', 'Bobo-Dioulasso', 'Koudougou', 'Banfora', 'Ouahigouya', 'Kaya',
+    'Tenkodogo', 'Fada-Ngourma',
+  ],
+  'Ghana': [
+    'Accra', 'Kumasi', 'Tamale', 'Takoradi', 'Cape Coast', 'Tema', 'Ho', 'Sunyani',
+  ],
+  'Nigeria': [
+    'Lagos', 'Abuja', 'Ibadan', 'Kano', 'Port Harcourt', 'Enugu', 'Kaduna',
+    'Benin City', 'Calabar', 'Abeokuta',
+  ],
+  'Côte d\'Ivoire': [
+    'Abidjan', 'Yamoussoukro', 'Bouaké', 'San-Pédro', 'Korhogo', 'Daloa', 'Man',
+    'Gagnoa', 'Abengourou', 'Grand-Bassam',
+  ],
+  'Sénégal': [
+    'Dakar', 'Thiès', 'Touba', 'Mbour', 'Saint-Louis', 'Ziguinchor', 'Kaolack',
+    'Diourbel', 'Rufisque', 'Louga',
+  ],
+  'Mali': [
+    'Bamako', 'Sikasso', 'Ségou', 'Koutiala', 'Kayes', 'Mopti', 'Bougouni', 'Niono',
+  ],
+  'Guinée': [
+    'Conakry', 'Nzérékoré', 'Kankan', 'Kindia', 'Siguiri', 'Labé', 'Kissidougou',
+    'Boké',
+  ],
+  'Guinée-Bissau': ['Bissau', 'Bafatá', 'Gabú'],
+  'Gambie': ['Banjul', 'Serekunda', 'Brikama'],
+  'Sierra Leone': ['Freetown', 'Bo', 'Kenema'],
+  'Liberia': ['Monrovia', 'Gbarnga', 'Buchanan'],
+  'Mauritanie': ['Nouakchott', 'Nouadhibou', 'Kiffa'],
+  'Cap-Vert': ['Praia', 'Mindelo'],
+  'Cameroun': [
+    'Douala', 'Yaoundé', 'Bafoussam', 'Garoua', 'Bamenda', 'Maroua', 'Nkongsamba',
+    'Kribi', 'Limbé', 'Bertoua',
+  ],
+  'Gabon': ['Libreville', 'Port-Gentil', 'Franceville', 'Oyem', 'Moanda', 'Lambaréné'],
+  'Congo': ['Brazzaville', 'Pointe-Noire', 'Dolisie'],
+  'République démocratique du Congo': ['Kinshasa', 'Lubumbashi', 'Goma', 'Matadi'],
+  'Tchad': ['N\'Djaména', 'Moundou', 'Sarh'],
+  'République centrafricaine': ['Bangui', 'Bimbo', 'Berbérati'],
+  'Guinée équatoriale': ['Malabo', 'Bata'],
+  'Autre pays d\'Afrique': [],
+}
+
+/** Liste plate des pays, ordonnés par zone (Bénin en premier). */
+export const COUNTRIES: string[] = [
+  ...SHIPPING_ZONES.map((z) => Object.keys(COUNTRY_ZONE).filter((c) => COUNTRY_ZONE[c] === z.id)),
+].flat()
+
+/** Villes d'un pays (liste vide si uniquement un tarif national). */
+export function citiesForCountry(country: string): string[] {
+  return CITIES_BY_COUNTRY[country] || []
+}
+
+/** Normalisation pour la comparaison de villes (accents, casse, ponctuation). */
+export function normalizeCity(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+/** Ramène une saisie client au nom canonique de la ville (ex. « abidjan » → « Abidjan »). */
+export function canonicalCity(country: string, input: string): string {
+  const normalized = normalizeCity(input)
+  if (!normalized) return ''
+  const found = citiesForCountry(country).find((c) => normalizeCity(c) === normalized)
+  return found || input.trim()
+}
 
 export const CUSTOM_REQUEST_TYPES = [
   'Bijou personnalisé',

@@ -94,6 +94,7 @@ model ShippingRate {
   id        String   @id @default(cuid())
   country   String
   city      String   @default("") // vide = toutes les villes du pays
+  zone      String   @default("") // benin | sous-region | afrique-ouest | afrique-centrale | autre
   mode      String   @default("domicile") // domicile | relais | retrait | express | standard
   carrier   String   @default("")
   price     Int      @default(0)

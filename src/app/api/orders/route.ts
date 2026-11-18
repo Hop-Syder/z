@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { parseJson } from '@/lib/session-server'
 import { getCustomer } from '@/lib/session-server'
+import { rateForDestination, matchShippingRates } from '@/lib/shipping'
 import { newOrderNumber } from '@/lib/auth'
 import {
   computeCustomizationUnitPrice,
@@ -155,22 +156,16 @@ export async function POST(req: NextRequest) {
     shippingLabel = rate ? `${rate.carrier}` : 'Retrait à l\'atelier'
     shippingPrice = 0
   } else {
+    // Anti-falsification : le tarif doit correspondre à la destination
+    // (pays + ville canonique), sinon on retient le meilleur tarif de repli.
     let rate = shippingRateId
-      ? await db.shippingRate.findUnique({ where: { id: shippingRateId } })
+      ? await rateForDestination(country, city, shippingRateId)
       : null
-    if (!rate || !rate.active) {
-      // fallback : tarif du mode demandé de préférence, puis tarif ville, puis tarif national
-      const rates = await db.shippingRate.findMany({
-        where: { active: true, country: { equals: country } },
-        orderBy: { price: 'asc' },
-      })
-      const cityRates = rates.filter(
-        (r) => r.city && city && r.city.toLowerCase() === city.toLowerCase()
-      )
-      const nationalRates = rates.filter((r) => !r.city)
-      const pool = [...cityRates, ...nationalRates]
+    if (!rate) {
+      // repli : tarif du mode demandé de préférence, puis premier tarif disponible
+      const { rates: pool } = await matchShippingRates(country, city)
       rate =
-        pool.find((r) => r.mode === deliveryMode) ||
+        pool.find((r) => r.mode === deliveryMode && r.mode !== 'retrait') ||
         pool.find((r) => r.mode !== 'retrait') ||
         pool[0] ||
         null

@@ -20,7 +20,7 @@ import {
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { formatXOF, formatDate, delayLabel } from '@/lib/format'
-import { COUNTRIES, DELIVERY_MODES } from '@/lib/constants'
+import { COUNTRIES, DELIVERY_MODES, SHIPPING_ZONES, COUNTRY_ZONE, citiesForCountry } from '@/lib/constants'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -56,6 +56,7 @@ type ShippingRate = {
   id: string
   country: string
   city: string
+  zone: string
   mode: string
   carrier: string
   price: number
@@ -64,9 +65,14 @@ type ShippingRate = {
   active: boolean
 }
 
-type RateDraft = { country: string; city: string; mode: string; carrier: string; price: string; daysMin: string; daysMax: string; active: boolean }
+type RateDraft = { country: string; city: string; zone: string; mode: string; carrier: string; price: string; daysMin: string; daysMax: string; active: boolean }
 
-const EMPTY_RATE: RateDraft = { country: '', city: '', mode: 'domicile', carrier: '', price: '', daysMin: '2', daysMax: '5', active: true }
+const EMPTY_RATE: RateDraft = { country: '', city: '', zone: '', mode: 'domicile', carrier: '', price: '', daysMin: '2', daysMax: '5', active: true }
+
+const zoneLabel = (id: string) => SHIPPING_ZONES.find((z) => z.id === id)?.label || ''
+
+const zoneByCountry = (country: string) =>
+  SHIPPING_ZONES.find((z) => z.id === (COUNTRY_ZONE[country] || ''))?.id || ''
 
 export function AdminShipping({ onUnauthorized }: AdminSectionProps) {
   const [rates, setRates] = useState<ShippingRate[]>([])
@@ -105,6 +111,7 @@ export function AdminShipping({ onUnauthorized }: AdminSectionProps) {
     setDraft({
       country: r.country,
       city: r.city,
+      zone: r.zone || '',
       mode: r.mode || 'domicile',
       carrier: r.carrier,
       price: String(r.price),
@@ -123,6 +130,7 @@ export function AdminShipping({ onUnauthorized }: AdminSectionProps) {
     const payload = {
       country: draft.country.trim(),
       city: draft.city.trim(),
+      zone: draft.zone,
       mode: draft.mode,
       carrier: draft.carrier.trim(),
       price: Number(draft.price) || 0,
@@ -186,11 +194,12 @@ export function AdminShipping({ onUnauthorized }: AdminSectionProps) {
         />
       ) : (
         <div className="overflow-hidden rounded-lg border bg-card">
-          <Table className="min-w-[760px]">
+          <Table className="min-w-[880px]">
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-4">Pays</TableHead>
                 <TableHead>Ville</TableHead>
+                <TableHead>Zone</TableHead>
                 <TableHead>Mode</TableHead>
                 <TableHead>Transporteur</TableHead>
                 <TableHead>Prix</TableHead>
@@ -204,6 +213,7 @@ export function AdminShipping({ onUnauthorized }: AdminSectionProps) {
                 <TableRow key={r.id}>
                   <TableCell className="pl-4 text-sm font-medium">{r.country}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{r.city || 'Toutes les villes'}</TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{zoneLabel(r.zone) || '—'}</TableCell>
                   <TableCell className="text-sm">{DELIVERY_MODES[r.mode] || r.mode}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{r.carrier || '—'}</TableCell>
                   <TableCell className="whitespace-nowrap text-sm font-semibold">{formatXOF(r.price)}</TableCell>
@@ -248,7 +258,14 @@ export function AdminShipping({ onUnauthorized }: AdminSectionProps) {
                 <Input
                   list="countries-shipping"
                   value={draft.country}
-                  onChange={(e) => setDraft((d) => ({ ...d, country: e.target.value }))}
+                  onChange={(e) =>
+                    setDraft((d) => ({
+                      ...d,
+                      country: e.target.value,
+                      // zone déduite automatiquement du pays (modifiable ci-dessous)
+                      zone: zoneByCountry(e.target.value) || d.zone,
+                    }))
+                  }
                   placeholder="Bénin"
                   aria-label="Pays du tarif"
                 />
@@ -259,7 +276,13 @@ export function AdminShipping({ onUnauthorized }: AdminSectionProps) {
                   onChange={(e) => setDraft((d) => ({ ...d, city: e.target.value }))}
                   placeholder="Cotonou"
                   aria-label="Ville du tarif"
+                  list="cities-shipping"
                 />
+                <datalist id="cities-shipping">
+                  {citiesForCountry(draft.country).map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
               </Field>
             </div>
             <datalist id="countries-shipping">
@@ -267,6 +290,23 @@ export function AdminShipping({ onUnauthorized }: AdminSectionProps) {
                 <option key={c} value={c} />
               ))}
             </datalist>
+            <Field label="Zone de référencement">
+              <Select
+                value={draft.zone}
+                onValueChange={(v) => setDraft((d) => ({ ...d, zone: v }))}
+              >
+                <SelectTrigger className="w-full" aria-label="Zone de référencement du tarif">
+                  <SelectValue placeholder="Zone déduite du pays" />
+                </SelectTrigger>
+                <SelectContent>
+                  {SHIPPING_ZONES.map((z) => (
+                    <SelectItem key={z.id} value={z.id}>
+                      {z.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
             <div className="grid grid-cols-2 gap-4">
               <Field label="Mode de livraison">
                 <Select value={draft.mode} onValueChange={(v) => setDraft((d) => ({ ...d, mode: v }))}>

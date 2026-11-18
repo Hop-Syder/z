@@ -390,27 +390,135 @@ async function main() {
   ]
   for (const t of testimonials) await db.testimonial.create({ data: t })
 
-  // ---------------- Livraison ----------------
-  const rates = [
-    { country: 'Bénin', city: 'Cotonou', mode: 'domicile', carrier: 'Livraison Alixco (moto)', price: 1000, daysMin: 1, daysMax: 2 },
-    { country: 'Bénin', city: 'Cotonou', mode: 'express', carrier: 'Express moto', price: 2500, daysMin: 0, daysMax: 1 },
-    { country: 'Bénin', city: 'Cotonou', mode: 'relais', carrier: 'Point relais Cotonou', price: 500, daysMin: 1, daysMax: 2 },
-    { country: 'Bénin', city: 'Cotonou', mode: 'retrait', carrier: 'Retrait à l\'atelier', price: 0, daysMin: 0, daysMax: 0 },
-    { country: 'Bénin', city: '', mode: 'domicile', carrier: 'Transporteur partenaire', price: 2000, daysMin: 2, daysMax: 4 },
-    { country: 'Bénin', city: '', mode: 'retrait', carrier: 'Retrait à l\'atelier', price: 0, daysMin: 0, daysMax: 0 },
-    { country: 'Togo', city: '', mode: 'domicile', carrier: 'Partenaire sous-région', price: 4000, daysMin: 3, daysMax: 6 },
-    { country: 'Niger', city: '', mode: 'domicile', carrier: 'Partenaire sous-région', price: 4500, daysMin: 4, daysMax: 7 },
-    { country: 'Burkina Faso', city: '', mode: 'domicile', carrier: 'Partenaire sous-région', price: 4500, daysMin: 4, daysMax: 7 },
-    { country: 'Ghana', city: '', mode: 'domicile', carrier: 'Partenaire sous-région', price: 4500, daysMin: 4, daysMax: 8 },
-    { country: 'Nigeria', city: '', mode: 'domicile', carrier: 'Partenaire sous-région', price: 5000, daysMin: 4, daysMax: 8 },
-    { country: 'Côte d\'Ivoire', city: '', mode: 'domicile', carrier: 'Partenaire sous-région', price: 5000, daysMin: 5, daysMax: 9 },
-    { country: 'Sénégal', city: '', mode: 'domicile', carrier: 'Partenaire sous-région', price: 6000, daysMin: 5, daysMax: 10 },
-    { country: 'Mali', city: '', mode: 'domicile', carrier: 'Partenaire sous-région', price: 5500, daysMin: 5, daysMax: 9 },
-    { country: 'Cameroun', city: '', mode: 'domicile', carrier: 'Partenaire sous-région', price: 7000, daysMin: 6, daysMax: 12 },
-    { country: 'Guinée', city: '', mode: 'domicile', carrier: 'Partenaire sous-région', price: 6500, daysMin: 6, daysMax: 11 },
-    { country: 'Gabon', city: '', mode: 'domicile', carrier: 'Partenaire sous-région', price: 8000, daysMin: 7, daysMax: 14 },
+  // ---------------- Livraison — zones Afrique de l'Ouest & Centrale ----------------
+  // Structure : grandes villes desservies avec tarif dédié + tarif national de repli
+  // (city = '' → toutes les villes du pays). L'atelier est à Cotonou (Bénin).
+  type RateSeed = {
+    country: string; city: string; zone: string; mode: string
+    carrier: string; price: number; daysMin: number; daysMax: number
+  }
+  const r = (
+    country: string, city: string, zone: string, mode: string,
+    carrier: string, price: number, daysMin: number, daysMax: number,
+  ): RateSeed => ({ country, city, zone, mode, carrier, price, daysMin, daysMax })
+
+  const rates: RateSeed[] = [
+    // — Bénin · Grand Cotonou (siège de l'atelier) —
+    r('Bénin', 'Cotonou', 'benin', 'domicile', 'Livraison Alixco (moto)', 1000, 1, 2),
+    r('Bénin', 'Cotonou', 'benin', 'express', 'Express moto', 2500, 0, 1),
+    r('Bénin', 'Cotonou', 'benin', 'relais', 'Point relais Cotonou', 500, 1, 2),
+    r('Bénin', 'Cotonou', 'benin', 'retrait', "Retrait à l'atelier", 0, 0, 0),
+    // — Bénin · Grandes villes du Sud (périphérie de Cotonou) —
+    r('Bénin', 'Porto-Novo', 'benin', 'domicile', 'Livraison Alixco (moto)', 1500, 1, 3),
+    r('Bénin', 'Porto-Novo', 'benin', 'relais', 'Point relais Porto-Novo', 1000, 2, 3),
+    r('Bénin', 'Abomey-Calavi', 'benin', 'domicile', 'Livraison Alixco (moto)', 1500, 1, 3),
+    r('Bénin', 'Abomey-Calavi', 'benin', 'relais', 'Point relais Calavi', 1000, 2, 3),
+    r('Bénin', 'Godomey', 'benin', 'domicile', 'Livraison Alixco (moto)', 1500, 1, 3),
+    r('Bénin', 'Sèmè-Kpodji', 'benin', 'domicile', 'Livraison Alixco (moto)', 1500, 1, 3),
+    r('Bénin', 'Ouidah', 'benin', 'domicile', 'Livraison Alixco (moto)', 1500, 1, 3),
+    r('Bénin', 'Akpro-Missérété', 'benin', 'domicile', 'Livraison Alixco (moto)', 1500, 1, 3),
+    r('Bénin', 'Adjarra', 'benin', 'domicile', 'Livraison Alixco (moto)', 1500, 1, 3),
+    r('Bénin', 'Avrankou', 'benin', 'domicile', 'Livraison Alixco (moto)', 1500, 1, 3),
+    r('Bénin', 'Allada', 'benin', 'domicile', 'Livraison Alixco (moto)', 1500, 2, 3),
+    r('Bénin', 'Tori-Bossito', 'benin', 'domicile', 'Livraison Alixco (moto)', 1500, 2, 3),
+    // — Bénin · Villes du Centre & du Nord —
+    r('Bénin', 'Bohicon', 'benin', 'domicile', 'Transporteur partenaire', 2500, 2, 4),
+    r('Bénin', 'Abomey', 'benin', 'domicile', 'Transporteur partenaire', 2500, 2, 4),
+    r('Bénin', 'Lokossa', 'benin', 'domicile', 'Transporteur partenaire', 2500, 2, 4),
+    r('Bénin', 'Savalou', 'benin', 'domicile', 'Transporteur partenaire', 2500, 2, 4),
+    r('Bénin', 'Dassa-Zoumè', 'benin', 'domicile', 'Transporteur partenaire', 2500, 2, 4),
+    r('Bénin', 'Savè', 'benin', 'domicile', 'Transporteur partenaire', 2500, 2, 5),
+    r('Bénin', 'Parakou', 'benin', 'domicile', 'Transporteur partenaire', 3000, 3, 5),
+    r('Bénin', 'Tchaourou', 'benin', 'domicile', 'Transporteur partenaire', 3000, 3, 5),
+    r('Bénin', 'Nikki', 'benin', 'domicile', 'Transporteur partenaire', 3000, 3, 5),
+    r('Bénin', 'Bembèrèkè', 'benin', 'domicile', 'Transporteur partenaire', 3000, 3, 6),
+    r('Bénin', 'Kandi', 'benin', 'domicile', 'Transporteur partenaire', 3500, 4, 6),
+    r('Bénin', 'Malanville', 'benin', 'domicile', 'Transporteur partenaire', 3500, 4, 6),
+    r('Bénin', 'Natitingou', 'benin', 'domicile', 'Transporteur partenaire', 3500, 4, 6),
+    r('Bénin', 'Djougou', 'benin', 'domicile', 'Transporteur partenaire', 3000, 3, 6),
+    r('Bénin', 'Bassila', 'benin', 'domicile', 'Transporteur partenaire', 3000, 3, 6),
+    // — Bénin · National (toutes les autres villes) —
+    r('Bénin', '', 'benin', 'domicile', 'Transporteur partenaire', 3000, 3, 7),
+    r('Bénin', '', 'benin', 'retrait', "Retrait à l'atelier", 0, 0, 0),
+    // — Togo (sous-région directe) —
+    r('Togo', 'Lomé', 'sous-region', 'domicile', 'Partenaire sous-région', 3000, 2, 4),
+    r('Togo', 'Lomé', 'sous-region', 'relais', 'Point relais Lomé', 2500, 3, 5),
+    r('Togo', 'Kara', 'sous-region', 'domicile', 'Partenaire sous-région', 4000, 3, 6),
+    r('Togo', 'Sokodé', 'sous-region', 'domicile', 'Partenaire sous-région', 4000, 3, 6),
+    r('Togo', 'Kpalimé', 'sous-region', 'domicile', 'Partenaire sous-région', 3500, 3, 5),
+    r('Togo', '', 'sous-region', 'domicile', 'Partenaire sous-région', 4500, 3, 7),
+    // — Niger —
+    r('Niger', 'Niamey', 'sous-region', 'domicile', 'Partenaire sous-région', 4500, 4, 7),
+    r('Niger', 'Niamey', 'sous-region', 'relais', 'Point relais Niamey', 3500, 4, 8),
+    r('Niger', 'Maradi', 'sous-region', 'domicile', 'Partenaire sous-région', 5500, 5, 9),
+    r('Niger', 'Zinder', 'sous-region', 'domicile', 'Partenaire sous-région', 5500, 5, 9),
+    r('Niger', '', 'sous-region', 'domicile', 'Partenaire sous-région', 6000, 5, 10),
+    // — Burkina Faso —
+    r('Burkina Faso', 'Ouagadougou', 'sous-region', 'domicile', 'Partenaire sous-région', 4500, 4, 7),
+    r('Burkina Faso', 'Ouagadougou', 'sous-region', 'relais', 'Point relais Ouaga', 3500, 4, 8),
+    r('Burkina Faso', 'Bobo-Dioulasso', 'sous-region', 'domicile', 'Partenaire sous-région', 5000, 4, 8),
+    r('Burkina Faso', '', 'sous-region', 'domicile', 'Partenaire sous-région', 5500, 5, 10),
+    // — Ghana —
+    r('Ghana', 'Accra', 'sous-region', 'domicile', 'Partenaire sous-région', 5000, 4, 8),
+    r('Ghana', 'Kumasi', 'sous-region', 'domicile', 'Partenaire sous-région', 5500, 5, 9),
+    r('Ghana', '', 'sous-region', 'domicile', 'Partenaire sous-région', 6000, 5, 10),
+    // — Nigeria —
+    r('Nigeria', 'Lagos', 'sous-region', 'domicile', 'Partenaire sous-région', 5500, 4, 8),
+    r('Nigeria', 'Abuja', 'sous-region', 'domicile', 'Partenaire sous-région', 6000, 5, 9),
+    r('Nigeria', 'Ibadan', 'sous-region', 'domicile', 'Partenaire sous-région', 6000, 5, 9),
+    r('Nigeria', '', 'sous-region', 'domicile', 'Partenaire sous-région', 6500, 6, 10),
+    // — Côte d'Ivoire (Afrique de l'Ouest) —
+    r("Côte d'Ivoire", 'Abidjan', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 5500, 5, 9),
+    r("Côte d'Ivoire", 'Abidjan', 'afrique-ouest', 'relais', 'Point relais Abidjan', 4500, 5, 10),
+    r("Côte d'Ivoire", 'Yamoussoukro', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 6000, 5, 10),
+    r("Côte d'Ivoire", 'Bouaké', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 6000, 5, 10),
+    r("Côte d'Ivoire", '', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 6500, 5, 11),
+    // — Sénégal —
+    r('Sénégal', 'Dakar', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 6500, 5, 10),
+    r('Sénégal', 'Dakar', 'afrique-ouest', 'relais', 'Point relais Dakar', 5500, 6, 11),
+    r('Sénégal', 'Thiès', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 7000, 6, 11),
+    r('Sénégal', 'Touba', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 7000, 6, 11),
+    r('Sénégal', '', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 7500, 6, 12),
+    // — Mali —
+    r('Mali', 'Bamako', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 6000, 5, 9),
+    r('Mali', 'Bamako', 'afrique-ouest', 'relais', 'Point relais Bamako', 5000, 6, 10),
+    r('Mali', '', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 7000, 6, 12),
+    // — Guinée & voisins —
+    r('Guinée', 'Conakry', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 7000, 6, 11),
+    r('Guinée', '', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 8000, 7, 13),
+    r('Guinée-Bissau', 'Bissau', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 8000, 7, 12),
+    r('Guinée-Bissau', '', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 8500, 7, 13),
+    r('Gambie', 'Banjul', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 8500, 7, 12),
+    r('Gambie', '', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 9000, 7, 14),
+    r('Sierra Leone', 'Freetown', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 9000, 7, 13),
+    r('Sierra Leone', '', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 9500, 8, 14),
+    r('Liberia', 'Monrovia', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 9000, 7, 13),
+    r('Liberia', '', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 9500, 8, 14),
+    r('Mauritanie', 'Nouakchott', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 9500, 8, 14),
+    r('Mauritanie', '', 'afrique-ouest', 'domicile', 'Partenaire sous-région', 10000, 8, 15),
+    r('Cap-Vert', 'Praia', 'afrique-ouest', 'domicile', 'Transporteur aérien', 12000, 8, 15),
+    r('Cap-Vert', '', 'afrique-ouest', 'domicile', 'Transporteur aérien', 13000, 9, 16),
+    // — Afrique centrale —
+    r('Cameroun', 'Douala', 'afrique-centrale', 'domicile', 'Partenaire sous-région', 7500, 6, 12),
+    r('Cameroun', 'Yaoundé', 'afrique-centrale', 'domicile', 'Partenaire sous-région', 7500, 6, 12),
+    r('Cameroun', '', 'afrique-centrale', 'domicile', 'Partenaire sous-région', 8500, 7, 14),
+    r('Gabon', 'Libreville', 'afrique-centrale', 'domicile', 'Partenaire sous-région', 9000, 7, 14),
+    r('Gabon', '', 'afrique-centrale', 'domicile', 'Partenaire sous-région', 10000, 8, 15),
+    r('Congo', 'Brazzaville', 'afrique-centrale', 'domicile', 'Partenaire sous-région', 9000, 7, 14),
+    r('Congo', 'Pointe-Noire', 'afrique-centrale', 'domicile', 'Partenaire sous-région', 9500, 8, 15),
+    r('Congo', '', 'afrique-centrale', 'domicile', 'Partenaire sous-région', 10000, 8, 16),
+    r('République démocratique du Congo', 'Kinshasa', 'afrique-centrale', 'domicile', 'Transporteur international', 10000, 8, 15),
+    r('République démocratique du Congo', '', 'afrique-centrale', 'domicile', 'Transporteur international', 11000, 9, 16),
+    r('Tchad', "N'Djaména", 'afrique-centrale', 'domicile', 'Transporteur international', 10000, 8, 15),
+    r('Tchad', '', 'afrique-centrale', 'domicile', 'Transporteur international', 11000, 9, 17),
+    r('République centrafricaine', 'Bangui', 'afrique-centrale', 'domicile', 'Transporteur international', 10500, 9, 16),
+    r('République centrafricaine', '', 'afrique-centrale', 'domicile', 'Transporteur international', 11000, 9, 17),
+    r('Guinée équatoriale', 'Malabo', 'afrique-centrale', 'domicile', 'Transporteur international', 9500, 8, 15),
+    r('Guinée équatoriale', '', 'afrique-centrale', 'domicile', 'Transporteur international', 10000, 8, 16),
   ]
-  for (const r of rates) await db.shippingRate.create({ data: r })
+  for (const { zone, ...rest } of rates) {
+    await db.shippingRate.create({ data: { ...rest, zone } })
+  }
 
   // ---------------- Codes promo ----------------
   await db.promoCode.create({ data: { code: 'BIENVENUE10', type: 'percent', value: 10, minAmount: 10000, active: true, maxUses: 0 } })
@@ -424,7 +532,7 @@ async function main() {
     contactEmail: 'contact@alixcoluxe.com',
     contactPhone: '',
     shopAddress: 'Atelier Alixco Luxe — Cotonou, Bénin',
-    announcement: 'Livraison au Bénin et partout en Afrique — Frais de port offerts dès 50 000 FCFA au Bénin',
+    announcement: 'Livraison Cotonou · Lomé · Abidjan · Dakar · Niamey & partout en Afrique — Frais de port offerts dès 50 000 FCFA au Bénin',
     mobileMoneyInfo: 'Paiement par Mobile Money (MTN MoMo / Moov Money). Les instructions de paiement vous sont communiquées après la commande ; la commande est confirmée à réception du paiement.',
     bankTransferInfo: '',
     codEnabled: 'false',

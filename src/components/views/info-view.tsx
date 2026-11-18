@@ -10,6 +10,7 @@ import { Link } from '@/lib/router'
 import { formatXOF } from '@/lib/format'
 import { FAQ_ITEMS } from '@/lib/constants'
 import { EmptyState } from '@/components/shop/empty-state'
+import { ServedZonesTable } from '@/components/shop/zones-coverage'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -630,6 +631,15 @@ export function InfoView({ slug }: { slug: string }) {
         <p className="leading-relaxed">
           Chaque création est préparée avec soin puis expédiée depuis notre atelier de Cotonou, au Bénin.
         </p>
+        <InfoSection icon={MapPin} title="Zones desservies en Afrique">
+          <p>
+            Cotonou, Porto-Novo, Lomé, Abidjan, Dakar, Niamey, Ouagadougou, Accra, Lagos, Bamako,
+            Douala, Libreville… La carte ci-dessous reflète les tarifs réellement configurés par
+            l&apos;atelier : si votre ville n&apos;apparaît pas, un devis de livraison est proposé
+            automatiquement.
+          </p>
+          <ServedZonesTable />
+        </InfoSection>
         <InfoSection icon={MapPin} title="Au Bénin">
           <p>
             Nous livrons à Cotonou et dans les principales villes du pays, selon les modes de livraison

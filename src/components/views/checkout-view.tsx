@@ -8,7 +8,13 @@ import { Link } from '@/lib/router'
 import { useCart } from '@/lib/store'
 import { useHydrated } from '@/lib/use-hydrated'
 import { formatXOF, delayLabel } from '@/lib/format'
-import { PAYMENT_METHODS, DELIVERY_MODES, COUNTRIES } from '@/lib/constants'
+import {
+  PAYMENT_METHODS,
+  DELIVERY_MODES,
+  SHIPPING_ZONES,
+  COUNTRY_ZONE,
+  citiesForCountry,
+} from '@/lib/constants'
 import { useI18n } from '@/lib/i18n'
 import { EmptyState } from '@/components/shop/empty-state'
 import { Button } from '@/components/ui/button'
@@ -24,7 +30,9 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
@@ -776,17 +784,34 @@ export function CheckoutView() {
                     <Label htmlFor="co-country">{t('co.country')}</Label>
                     <Select
                       value={form.country}
-                      onValueChange={(v) => setForm((p) => ({ ...p, country: v }))}
+                      onValueChange={(v) =>
+                        setForm((p) => ({
+                          ...p,
+                          country: v,
+                          // la ville saisie peut ne pas exister dans le nouveau pays
+                          city: citiesForCountry(v).includes(p.city) ? p.city : '',
+                        }))
+                      }
                     >
                       <SelectTrigger id="co-country" className="mt-1.5 h-11">
                         <SelectValue placeholder={t('co.country.placeholder')} />
                       </SelectTrigger>
                       <SelectContent>
-                        {COUNTRIES.map((c) => (
-                          <SelectItem key={c} value={c}>
-                            {c}
-                          </SelectItem>
-                        ))}
+                        {SHIPPING_ZONES.map((zone) => {
+                          const zoneCountries = Object.keys(COUNTRY_ZONE).filter(
+                            (c) => COUNTRY_ZONE[c] === zone.id,
+                          )
+                          return (
+                            <SelectGroup key={zone.id}>
+                              <SelectLabel>{t(`zone.${zone.id}`)}</SelectLabel>
+                              {zoneCountries.map((c) => (
+                                <SelectItem key={c} value={c}>
+                                  {c}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          )
+                        })}
                       </SelectContent>
                     </Select>
                   </div>
@@ -798,7 +823,44 @@ export function CheckoutView() {
                       value={form.city}
                       onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))}
                       placeholder={t('co.city.placeholder')}
+                      list="cities-checkout"
+                      autoComplete="off"
+                      aria-describedby="cities-checkout-hint"
                     />
+                    <datalist id="cities-checkout">
+                      {citiesForCountry(form.country).map((city) => (
+                        <option key={city} value={city} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <div id="cities-checkout-hint" className="sm:col-span-2">
+                    {form.country && citiesForCountry(form.country).length > 0 ? (
+                      <>
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          {t('co.city.served', {
+                            cities: citiesForCountry(form.country).slice(0, 10).join(' · '),
+                          })}
+                          {citiesForCountry(form.country).length > 10
+                            ? ` ${t('co.city.servedMore', {
+                                count: citiesForCountry(form.country).length,
+                              })}`
+                            : ''}
+                        </p>
+                        {form.city.trim() &&
+                        !citiesForCountry(form.country).includes(form.city.trim()) ? (
+                          <p className="mt-1 text-xs leading-relaxed text-amber-700">
+                            {t('co.city.unknown', {
+                              city: form.city.trim(),
+                              country: form.country,
+                            })}
+                          </p>
+                        ) : null}
+                      </>
+                    ) : (
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {t('co.country.zoneHint')}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <Label htmlFor="co-commune">{t('co.commune')}</Label>
@@ -874,6 +936,13 @@ export function CheckoutView() {
                     {t('co.edit')}
                   </button>
                 </p>
+                {quote.shippingOptions[0]?.zone ? (
+                  <p className="mt-2">
+                    <Badge variant="outline" className="border-orange-300 bg-orange-50 text-orange-800">
+                      {t('co.destination.zone')} : {t(`zone.${quote.shippingOptions[0].zone}`)}
+                    </Badge>
+                  </p>
+                ) : null}
 
                 {hasQuoteErrors ? (
                   <Alert variant="destructive" className="mt-4">

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { parseJson } from '@/lib/session-server'
+import { resolveShippingOptions, rateForDestination } from '@/lib/shipping'
 import {
   computeCustomizationUnitPrice,
   computeVariantUnitPrice,
@@ -129,30 +130,9 @@ export async function POST(req: NextRequest) {
   let shippingNotAvailable = false
   let shippingMessage = ''
   if (country) {
-    const rates = await db.shippingRate.findMany({
-      where: { active: true, country: { equals: country } },
-      orderBy: { price: 'asc' },
-    })
-    const matching = rates.filter(
-      (r) => !r.city || (city && r.city.toLowerCase() === city.toLowerCase())
-    )
-    // Ordre d'affichage logique : domicile, express, relais, standard, retrait
-    const modeOrder: Record<string, number> = { domicile: 0, express: 1, relais: 2, standard: 3, retrait: 4 }
-    // Déduplication des offres identiques (même mode/transporteur/prix)
-    const seen = new Set<string>()
-    shippingOptions = matching
-      .map((r) => ({
-        id: r.id, country: r.country, city: r.city, mode: r.mode,
-        carrier: r.carrier, price: r.price, daysMin: r.daysMin, daysMax: r.daysMax,
-      }))
-      .filter((o) => {
-        const key = `${o.mode}|${o.carrier}|${o.price}|${o.daysMin}|${o.daysMax}`
-        if (seen.has(key)) return false
-        seen.add(key)
-        return true
-      })
-      .sort((a, b) => (modeOrder[a.mode] ?? 9) - (modeOrder[b.mode] ?? 9) || a.price - b.price)
-    if (!matching.length) {
+    const { options } = await resolveShippingOptions(country, city)
+    shippingOptions = options
+    if (!options.length) {
       shippingNotAvailable = true
       shippingMessage =
         'Aucun tarif de livraison n\'est configuré pour cette destination : vous pourrez demander un devis après avoir validé votre commande.'
@@ -165,12 +145,14 @@ export async function POST(req: NextRequest) {
   if (shippingRateId) {
     selectedOption = shippingOptions.find((o) => o.id === shippingRateId) || null
     if (!selectedOption) {
-      // le tarif demandé ne correspond pas : vérifier en base directement
-      const r = await db.shippingRate.findUnique({ where: { id: shippingRateId } })
-      if (r && r.active) {
+      // le tarif demandé n'apparaît pas dans les options : l'accepter uniquement
+      // s'il correspond réellement à cette destination (anti-falsification)
+      const matched = await rateForDestination(country, city, shippingRateId)
+      if (matched) {
         selectedOption = {
-          id: r.id, country: r.country, city: r.city, mode: r.mode,
-          carrier: r.carrier, price: r.price, daysMin: r.daysMin, daysMax: r.daysMax,
+          id: matched.id, country: matched.country, city: matched.city, zone: matched.zone,
+          mode: matched.mode, carrier: matched.carrier, price: matched.price,
+          daysMin: matched.daysMin, daysMax: matched.daysMax,
         }
         shippingOptions.push(selectedOption)
       }
