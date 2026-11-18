@@ -1,0 +1,1395 @@
+     1→'use client'
+     2→
+     3→import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+     4→import Image from 'next/image'
+     5→import { toast } from 'sonner'
+     6→import { api, ApiError } from '@/lib/api'
+     7→import { Link } from '@/lib/router'
+     8→import { useCart } from '@/lib/store'
+     9→import { useHydrated } from '@/lib/use-hydrated'
+    10→import { formatXOF, delayLabel } from '@/lib/format'
+    11→import { PAYMENT_METHODS, DELIVERY_MODES, COUNTRIES } from '@/lib/constants'
+    12→import { EmptyState } from '@/components/shop/empty-state'
+    13→import { Button } from '@/components/ui/button'
+    14→import { Card, CardContent } from '@/components/ui/card'
+    15→import { Input } from '@/components/ui/input'
+    16→import { Label } from '@/components/ui/label'
+    17→import { Textarea } from '@/components/ui/textarea'
+    18→import { Separator } from '@/components/ui/separator'
+    19→import { Skeleton } from '@/components/ui/skeleton'
+    20→import { Badge } from '@/components/ui/badge'
+    21→import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+    22→import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+    23→import {
+    24→  Select,
+    25→  SelectContent,
+    26→  SelectItem,
+    27→  SelectTrigger,
+    28→  SelectValue,
+    29→} from '@/components/ui/select'
+    30→import { Toaster } from '@/components/ui/sonner'
+    31→import {
+    32→  User,
+    33→  MapPin,
+    34→  Truck,
+    35→  CreditCard,
+    36→  Check,
+    37→  Loader2,
+    38→  AlertTriangle,
+    39→  Tag,
+    40→  X,
+    41→  ShoppingCart,
+    42→  Hammer,
+    43→  PackageOpen,
+    44→  Clock,
+    45→  ChevronLeft,
+    46→  ChevronRight,
+    47→} from 'lucide-react'
+    48→import type { AccountDTO, QuoteItem, QuoteResponse, SettingsDTO } from '@/lib/types'
+    49→
+    50→const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+    51→
+    52→type CheckoutForm = {
+    53→  customerName: string
+    54→  customerEmail: string
+    55→  customerPhone: string
+    56→  country: string
+    57→  city: string
+    58→  commune: string
+    59→  quarter: string
+    60→  street: string
+    61→  deliveryInstructions: string
+    62→}
+    63→
+    64→type AuthMode = 'guest' | 'login' | 'register'
+    65→
+    66→const INITIAL_FORM: CheckoutForm = {
+    67→  customerName: '',
+    68→  customerEmail: '',
+    69→  customerPhone: '',
+    70→  country: 'Bénin',
+    71→  city: '',
+    72→  commune: '',
+    73→  quarter: '',
+    74→  street: '',
+    75→  deliveryInstructions: '',
+    76→}
+    77→
+    78→const STEPS: { n: number; label: string; icon: typeof User }[] = [
+    79→  { n: 1, label: 'Identification', icon: User },
+    80→  { n: 2, label: 'Coordonnées', icon: MapPin },
+    81→  { n: 3, label: 'Livraison', icon: Truck },
+    82→  { n: 4, label: 'Paiement', icon: CreditCard },
+    83→]
+    84→
+    85→function buildQuoteItems(items: ReturnType<typeof useCart.getState>['items']): QuoteItem[] {
+    86→  return items.map((i) => ({
+    87→    productId: i.productId,
+    88→    quantity: i.quantity,
+    89→    variantSelections: i.variantSelections,
+    90→    optionAnswers: i.optionAnswers,
+    91→    ...(i.color ? { color: i.color } : {}),
+    92→  }))
+    93→}
+    94→
+    95→/** Résumé très court des personnalisations pour le récapitulatif latéral. */
+    96→function shortCustomization(item: {
+    97→  color?: string
+    98→  variantSelections: Record<string, string>
+    99→  optionAnswers: Record<string, string>
+   100→  variantLabels?: Record<string, string>
+   101→  optionLabels?: Record<string, string>
+   102→}): string {
+   103→  const parts: string[] = []
+   104→  if (item.color) parts.push(item.color)
+   105→  for (const [k, v] of Object.entries(item.variantSelections || {})) {
+   106→    if (!v) continue
+   107→    const label = item.variantLabels?.[k] || k
+   108→    parts.push(`${label} : ${v}`)
+   109→  }
+   110→  for (const [k, v] of Object.entries(item.optionAnswers || {})) {
+   111→    if (!v) continue
+   112→    if (v.startsWith('/uploads/')) {
+   113→      parts.push('Fichier joint')
+   114→      continue
+   115→    }
+   116→    const label = item.optionLabels?.[k] || k
+   117→    const val = v.length > 22 ? `${v.slice(0, 22)}…` : v
+   118→    parts.push(`${label} : ${val}`)
+   119→  }
+   120→  return parts.join(' · ')
+   121→}
+   122→
+   123→export function CheckoutView() {
+   124→  const hydrated = useHydrated()
+   125→  const cart = useCart()
+   126→  const items = cart.items
+   127→
+   128→  const [step, setStep] = useState(1)
+   129→  const [maxStep, setMaxStep] = useState(1)
+   130→  const [form, setForm] = useState<CheckoutForm>(INITIAL_FORM)
+   131→  const formRef = useRef<CheckoutForm>(INITIAL_FORM)
+   132→  const [account, setAccount] = useState<AccountDTO | null>(null)
+   133→  const [settings, setSettings] = useState<SettingsDTO | null>(null)
+   134→  const [quote, setQuote] = useState<QuoteResponse | null>(null)
+   135→  const [quoteLoading, setQuoteLoading] = useState(true)
+   136→  const [selectedRateId, setSelectedRateId] = useState('')
+   137→  const selectedRateRef = useRef('')
+   138→  const [promoInput, setPromoInput] = useState('')
+   139→  const [promoApplied, setPromoApplied] = useState('')
+   140→  const promoRef = useRef('')
+   141→  const [promoChecking, setPromoChecking] = useState(false)
+   142→  const [authMode, setAuthMode] = useState<AuthMode>('guest')
+   143→  const [loginData, setLoginData] = useState({ email: '', password: '' })
+   144→  const [registerData, setRegisterData] = useState({ name: '', email: '', phone: '', password: '', confirm: '' })
+   145→  const [authLoading, setAuthLoading] = useState(false)
+   146→  const [paymentMethod, setPaymentMethodState] = useState('mobile_money')
+   147→  const [placing, setPlacing] = useState(false)
+   148→  const quoteSeq = useRef(0)
+   149→
+   150→  const updateField = useCallback((patch: Partial<CheckoutForm>) => {
+   151→    const next = { ...formRef.current, ...patch }
+   152→    formRef.current = next
+   153→    setForm(next)
+   154→  }, [])
+   155→
+   156→  const chooseRate = useCallback((id: string) => {
+   157→    selectedRateRef.current = id
+   158→    setSelectedRateId(id)
+   159→  }, [])
+   160→
+   161→  /* ---- Deuxième source de préremplissage : dernière commande (localStorage) ---- */
+   162→  useEffect(() => {
+   163→    if (!hydrated) return
+   164→    Promise.resolve().then(() => {
+   165→      try {
+   166→        const raw = window.localStorage.getItem('alixco_last_order')
+   167→        if (!raw) return
+   168→        const parsed = JSON.parse(raw) as { contact?: string }
+   169→        const contact = (parsed.contact || '').trim()
+   170→        if (!contact) return
+   171→        if (contact.includes('@')) {
+   172→          if (!formRef.current.customerEmail) updateField({ customerEmail: contact })
+   173→        } else if (!formRef.current.customerPhone) {
+   174→          updateField({ customerPhone: contact })
+   175→        }
+   176→      } catch {
+   177→        /* localStorage indisponible : on ignore */
+   178→      }
+   179→    })
+   180→  }, [hydrated, updateField])
+   181→
+   182→  /* ---- Réglages boutique (méthodes de paiement, informations) ---- */
+   183→  useEffect(() => {
+   184→    api
+   185→      .get<{ settings: SettingsDTO }>('/api/settings')
+   186→      .then((res) => {
+   187→        setSettings(res.settings)
+   188→        // Si le moyen de paiement choisi devient indisponible, on revient sur Mobile Money.
+   189→        setPaymentMethodState((cur) => {
+   190→          if (cur === 'bank_transfer' && !res.settings.bankTransferInfo.trim()) return 'mobile_money'
+   191→          if (cur === 'card' && !res.settings.cardsEnabled) return 'mobile_money'
+   192→          if (cur === 'cod' && !res.settings.codEnabled) return 'mobile_money'
+   193→          return cur
+   194→        })
+   195→      })
+   196→      .catch(() => {
+   197→        /* méthodes par défaut affichées */
+   198→      })
+   199→  }, [])
+   200→
+   201→  /* ---- Devis serveur : recalculé au montage, quand pays/ville/promo/tarif/panier changent ---- */
+   202→  const itemsKey = useMemo(
+   203→    () => items.map((i) => `${i.key}:${i.quantity}`).join('|'),
+   204→    [items]
+   205→  )
+   206→  const quoteInputs = hydrated
+   207→    ? `${form.country}|${form.city}|${promoApplied}|${selectedRateId}|${itemsKey}`
+   208→    : ''
+   209→
+   210→  const loadQuote = useCallback(async () => {
+   211→    const currentItems = useCart.getState().items
+   212→    if (!currentItems.length) {
+   213→      setQuote(null)
+   214→      setQuoteLoading(false)
+   215→      return
+   216→    }
+   217→    const seq = ++quoteSeq.current
+   218→    setQuoteLoading(true)
+   219→    try {
+   220→      const res = await api.post<QuoteResponse>('/api/orders/quote', {
+   221→        items: buildQuoteItems(currentItems),
+   222→        promoCode: promoRef.current,
+   223→        country: formRef.current.country.trim(),
+   224→        city: formRef.current.city.trim(),
+   225→        shippingRateId: selectedRateRef.current,
+   226→      })
+   227→      if (seq !== quoteSeq.current) return
+   228→      setQuote(res)
+   229→      // Si le tarif sélectionné n'existe plus (changement de destination), on reprend le moins cher.
+   230→      const opts = res.shippingOptions
+   231→      if (opts.length && !opts.some((o) => o.id === selectedRateRef.current)) {
+   232→        selectedRateRef.current = opts[0].id
+   233→        setSelectedRateId(opts[0].id)
+   234→      } else if (!opts.length && selectedRateRef.current) {
+   235→        selectedRateRef.current = ''
+   236→        setSelectedRateId('')
+   237→      }
+   238→    } catch (err) {
+   239→      if (seq !== quoteSeq.current) return
+   240→      setQuote(null)
+   241→      toast.error(
+   242→        err instanceof ApiError
+   243→          ? err.message
+   244→          : 'Impossible de calculer votre commande. Vérifiez votre connexion puis réessayez.'
+   245→      )
+   246→    } finally {
+   247→      if (seq === quoteSeq.current) setQuoteLoading(false)
+   248→    }
+   249→  }, [])
+   250→
+   251→  useEffect(() => {
+   252→    if (!hydrated) return
+   253→    const t = setTimeout(() => {
+   254→      void loadQuote()
+   255→    }, 350)
+   256→    return () => clearTimeout(t)
+   257→  }, [hydrated, loadQuote, quoteInputs])
+   258→
+   259→  const selectedOption = useMemo(
+   260→    () => quote?.shippingOptions.find((o) => o.id === selectedRateId) || null,
+   261→    [quote, selectedRateId]
+   262→  )
+   263→  const deliveryMode = selectedOption?.mode || 'domicile'
+   264→  const errorItems = useMemo(() => quote?.items.filter((i) => i.errors.length) ?? [], [quote])
+   265→  const fabricationDaysMax = quote?.fabricationDaysMax ?? 0
+   266→  const transportDaysMax = selectedOption?.daysMax ?? 0
+   267→  const totalDaysEstimate = fabricationDaysMax + 2 + transportDaysMax
+   268→
+   269→  /* ---- Navigation entre étapes ---- */
+   270→  const goToStep = (n: number) => {
+   271→    if (n <= maxStep) {
+   272→      setStep(n)
+   273→      window.scrollTo({ top: 0, behavior: 'smooth' })
+   274→    } else {
+   275→      toast.error('Complétez d\'abord les étapes précédentes.')
+   276→    }
+   277→  }
+   278→
+   279→  const tryContinue = () => {
+   280→    if (step === 1) {
+   281→      const missing: string[] = []
+   282→      if (!form.customerName.trim()) missing.push('Nom et prénom')
+   283→      if (!EMAIL_RE.test(form.customerEmail.trim())) missing.push('E-mail valide')
+   284→      if (!form.customerPhone.trim()) missing.push('Téléphone')
+   285→      if (missing.length) {
+   286→        toast.error(`Pour continuer, complétez : ${missing.join(', ')}.`)
+   287→        return
+   288→      }
+   289→      setMaxStep((m) => Math.max(m, 2))
+   290→      setStep(2)
+   291→      window.scrollTo({ top: 0, behavior: 'smooth' })
+   292→      return
+   293→    }
+   294→    if (step === 2) {
+   295→      const isRetrait = selectedOption?.mode === 'retrait'
+   296→      const missing: string[] = []
+   297→      if (!form.country.trim()) missing.push('Pays')
+   298→      if (!form.city.trim()) missing.push('Ville')
+   299→      if (!isRetrait) {
+   300→        if (!form.quarter.trim()) missing.push('Quartier')
+   301→        if (!form.street.trim()) missing.push('Rue ou repère')
+   302→      }
+   303→      if (missing.length) {
+   304→        toast.error(`Veuillez compléter : ${missing.join(', ')}.`)
+   305→        return
+   306→      }
+   307→      setMaxStep((m) => Math.max(m, 3))
+   308→      setStep(3)
+   309→      window.scrollTo({ top: 0, behavior: 'smooth' })
+   310→      return
+   311→    }
+   312→    if (step === 3) {
+   313→      if (quote?.shippingNotAvailable) {
+   314→        toast.error('Aucun tarif de livraison pour cette destination : demandez un devis pour continuer.')
+   315→        return
+   316→      }
+   317→      if (!selectedRateId) {
+   318→        toast.error('Choisissez un mode de livraison pour continuer.')
+   319→        return
+   320→      }
+   321→      setMaxStep((m) => Math.max(m, 4))
+   322→      setStep(4)
+   323→      window.scrollTo({ top: 0, behavior: 'smooth' })
+   324→    }
+   325→  }
+   326→
+   327→  /* ---- Authentification (étape 1) ---- */
+   328→  const hydrateFromAccount = useCallback(async () => {
+   329→    try {
+   330→      const me = await api.get<{ account: AccountDTO | null }>('/api/auth/me')
+   331→      if (!me.account) return
+   332→      setAccount(me.account)
+   333→      const f = formRef.current
+   334→      updateField({
+   335→        customerName: f.customerName || me.account.name || '',
+   336→        customerEmail: f.customerEmail || me.account.email || '',
+   337→        customerPhone: f.customerPhone || me.account.phone || '',
+   338→      })
+   339→      toast.success(`Bienvenue ${me.account.name} ! Vos informations ont été préremplies.`)
+   340→    } catch {
+   341→      /* silencieux : l'invité peut continuer sans compte */
+   342→    }
+   343→  }, [updateField])
+   344→
+   345→  const doLogin = async () => {
+   346→    if (!EMAIL_RE.test(loginData.email.trim()) || !loginData.password) {
+   347→      toast.error('Saisissez votre e-mail et votre mot de passe.')
+   348→      return
+   349→    }
+   350→    setAuthLoading(true)
+   351→    try {
+   352→      await api.post('/api/auth/login', { email: loginData.email.trim(), password: loginData.password })
+   353→      toast.success('Connexion réussie.')
+   354→      await hydrateFromAccount()
+   355→    } catch (err) {
+   356→      toast.error(err instanceof ApiError ? err.message : 'Connexion impossible. Réessayez.')
+   357→    } finally {
+   358→      setAuthLoading(false)
+   359→    }
+   360→  }
+   361→
+   362→  const doRegister = async () => {
+   363→    const missing: string[] = []
+   364→    if (!registerData.name.trim()) missing.push('Nom et prénom')
+   365→    if (!EMAIL_RE.test(registerData.email.trim())) missing.push('E-mail valide')
+   366→    if (registerData.password.length < 6) missing.push('Mot de passe (6 caractères minimum)')
+   367→    if (registerData.password !== registerData.confirm) missing.push('Confirmation identique au mot de passe')
+   368→    if (missing.length) {
+   369→      toast.error(`Pour créer votre compte : ${missing.join(', ')}.`)
+   370→      return
+   371→    }
+   372→    setAuthLoading(true)
+   373→    try {
+   374→      await api.post('/api/auth/register', {
+   375→        name: registerData.name.trim(),
+   376→        email: registerData.email.trim(),
+   377→        phone: registerData.phone.trim(),
+   378→        password: registerData.password,
+   379→      })
+   380→      toast.success('Compte créé avec succès. Vous êtes connecté(e).')
+   381→      await hydrateFromAccount()
+   382→    } catch (err) {
+   383→      toast.error(err instanceof ApiError ? err.message : 'Inscription impossible. Réessayez.')
+   384→    } finally {
+   385→      setAuthLoading(false)
+   386→    }
+   387→  }
+   388→
+   389→  /* ---- Code promo ---- */
+   390→  const applyPromo = async () => {
+   391→    const code = promoInput.trim().toUpperCase()
+   392→    if (!code) {
+   393→      toast.error('Veuillez saisir un code promotionnel.')
+   394→      return
+   395→    }
+   396→    if (!quote) {
+   397→      toast.error('Le récapitulatif est en cours de calcul — réessayez dans un instant.')
+   398→      return
+   399→    }
+   400→    setPromoChecking(true)
+   401→    try {
+   402→      const res = await api.post<{ valid: boolean; message: string }>('/api/promo/validate', {
+   403→        code,
+   404→        subtotal: quote.totals.subtotal,
+   405→      })
+   406→      toast.success(res.message || 'Code promotionnel appliqué.')
+   407→      promoRef.current = code
+   408→      setPromoApplied(code)
+   409→      setPromoInput('')
+   410→    } catch (err) {
+   411→      toast.error(err instanceof ApiError ? err.message : 'Ce code promotionnel n\'est pas valide.')
+   412→    } finally {
+   413→      setPromoChecking(false)
+   414→    }
+   415→  }
+   416→
+   417→  const removePromo = () => {
+   418→    promoRef.current = ''
+   419→    setPromoApplied('')
+   420→    toast.info('Code promotionnel retiré.')
+   421→  }
+   422→
+   423→  /* ---- Paiement : méthodes selon la configuration réelle de l'atelier ---- */
+   424→  const paymentOptions = useMemo(() => {
+   425→    const mmInfo = settings?.mobileMoneyInfo.trim() || ''
+   426→    const btInfo = settings?.bankTransferInfo.trim() || ''
+   427→    return [
+   428→      {
+   429→        id: 'mobile_money',
+   430→        label: PAYMENT_METHODS.mobile_money.label,
+   431→        desc: mmInfo || PAYMENT_METHODS.mobile_money.description,
+   432→        enabled: true,
+   433→        hint: '',
+   434→      },
+   435→      {
+   436→        id: 'bank_transfer',
+   437→        label: PAYMENT_METHODS.bank_transfer.label,
+   438→        desc: btInfo || PAYMENT_METHODS.bank_transfer.description,
+   439→        enabled: settings ? !!btInfo : true,
+   440→        hint: settings && !btInfo ? 'Non configuré par l\'atelier pour le moment.' : '',
+   441→      },
+   442→      {
+   443→        id: 'card',
+   444→        label: PAYMENT_METHODS.card.label,
+   445→        desc: settings?.cardsEnabled
+   446→          ? 'Paiement sécurisé par carte bancaire.'
+   447→          : PAYMENT_METHODS.card.description,
+   448→        enabled: !!settings?.cardsEnabled,
+   449→        hint: settings && !settings.cardsEnabled ? 'Solution de paiement en cours d\'activation.' : '',
+   450→      },
+   451→      {
+   452→        id: 'cod',
+   453→        label: PAYMENT_METHODS.cod.label,
+   454→        desc: PAYMENT_METHODS.cod.description,
+   455→        enabled: !!settings?.codEnabled,
+   456→        hint: settings && !settings.codEnabled ? 'Non disponible actuellement.' : '',
+   457→      },
+   458→    ]
+   459→  }, [settings])
+   460→
+   461→  /* ---- Confirmation de la commande ---- */
+   462→  const canPlace =
+   463→    !!quote &&
+   464→    !quoteLoading &&
+   465→    errorItems.length === 0 &&
+   466→    !!selectedRateId &&
+   467→    !quote.shippingNotAvailable &&
+   468→    step === 4 &&
+   469→    !placing
+   470→
+   471→  const placeOrder = async () => {
+   472→    if (!quote || placing) return
+   473→    setPlacing(true)
+   474→    try {
+   475→      const res = await api.post<{ ok: boolean; number: string; message: string }>('/api/orders', {
+   476→        items: buildQuoteItems(useCart.getState().items),
+   477→        customerName: form.customerName.trim(),
+   478→        customerPhone: form.customerPhone.trim(),
+   479→        customerEmail: form.customerEmail.trim(),
+   480→        country: form.country.trim(),
+   481→        city: form.city.trim(),
+   482→        commune: form.commune.trim(),
+   483→        quarter: form.quarter.trim(),
+   484→        street: form.street.trim(),
+   485→        deliveryInstructions: form.deliveryInstructions.trim(),
+   486→        deliveryMode,
+   487→        paymentMethod,
+   488→        promoCode: promoRef.current,
+   489→        shippingRateId: selectedRateId,
+   490→      })
+   491→      cart.clear()
+   492→      try {
+   493→        window.localStorage.setItem(
+   494→          'alixco_last_order',
+   495→          JSON.stringify({
+   496→            number: res.number,
+   497→            contact: form.customerEmail.trim() || form.customerPhone.trim(),
+   498→          })
+   499→        )
+   500→      } catch {
+   501→        /* localStorage indisponible */
+   502→      }
+   503→      toast.success('Commande enregistrée ! Redirection vers votre confirmation…')
+   504→      window.location.hash = `/confirmation/${res.number}`
+   505→    } catch (err) {
+   506→      toast.error(err instanceof ApiError ? err.message : 'Erreur lors de l\'enregistrement. Réessayez.')
+   507→    } finally {
+   508→      setPlacing(false)
+   509→    }
+   510→  }
+   511→
+   512→  /* ---- Panier vide ---- */
+   513→  if (hydrated && !items.length) {
+   514→    return (
+   515→      <div className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6">
+   516→        <EmptyState
+   517→          icon={ShoppingCart}
+   518→          title="Votre panier est vide"
+   519→          description="Ajoutez d'abord une création à votre panier pour finaliser une commande."
+   520→          actionLabel="Découvrir nos créations"
+   521→          actionTo="/catalogue"
+   522→        />
+   523→        <Toaster position="top-center" />
+   524→      </div>
+   525→    )
+   526→  }
+   527→
+   528→  return (
+   529→    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
+   530→      <Toaster position="top-center" />
+   531→      <header className="text-center">
+   532→        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+   533→          Commande sécurisée
+   534→        </p>
+   535→        <h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">Finaliser ma commande</h1>
+   536→        <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
+   537→          Tous les montants sont recalculés par l&apos;atelier avant confirmation — aucun paiement
+   538→          n&apos;est débité automatiquement.
+   539→        </p>
+   540→      </header>
+   541→
+   542→      {/* Stepper */}
+   543→      <nav aria-label="Étapes de la commande" className="mt-8">
+   544→        <ol className="flex items-center gap-1 sm:gap-2">
+   545→          {STEPS.map((s, idx) => {
+   546→            const Icon = s.icon
+   547→            const done = s.n < step
+   548→            const current = s.n === step
+   549→            const clickable = s.n <= maxStep && !current
+   550→            return (
+   551→              <li key={s.n} className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
+   552→                <button
+   553→                  type="button"
+   554→                  onClick={() => goToStep(s.n)}
+   555→                  disabled={!clickable}
+   556→                  aria-current={current ? 'step' : undefined}
+   557→                  className={`flex min-w-0 items-center gap-2 rounded-md px-1 py-1 transition-colors ${
+   558→                    clickable ? 'hover:bg-accent' : 'cursor-default'
+   559→                  }`}
+   560→                >
+   561→                  <span
+   562→                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm font-semibold ${
+   563→                      current
+   564→                        ? 'border-primary bg-primary text-primary-foreground'
+   565→                        : done
+   566→                          ? 'border-primary/60 bg-primary/10 text-primary'
+   567→                          : 'border-border bg-muted text-muted-foreground'
+   568→                    }`}
+   569→                  >
+   570→                    {done ? <Check className="h-4 w-4" /> : s.n}
+   571→                  </span>
+   572→                  <span
+   573→                    className={`hidden truncate text-sm font-semibold sm:inline ${
+   574→                      current ? 'text-primary' : done ? 'text-foreground' : 'text-muted-foreground'
+   575→                    }`}
+   576→                  >
+   577→                    {s.label}
+   578→                  </span>
+   579→                  <span className="sr-only sm:hidden">{s.label}</span>
+   580→                </button>
+   581→                {idx < STEPS.length - 1 && (
+   582→                  <span aria-hidden className="h-px min-w-2 flex-1 bg-border" />
+   583→                )}
+   584→              </li>
+   585→            )
+   586→          })}
+   587→        </ol>
+   588→      </nav>
+   589→
+   590→      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+   591→        {/* Panneau d'étape */}
+   592→        <div className="min-w-0">
+   593→          {/* ---------- ÉTAPE 1 : IDENTIFICATION ---------- */}
+   594→          {step === 1 && (
+   595→            <section aria-label="Identification">
+   596→              <div className="grid gap-4 sm:grid-cols-2">
+   597→                {/* Invité */}
+   598→                <Card
+   599→                  className={`transition-colors ${
+   600→                    authMode === 'guest' ? 'border-primary shadow-md ring-1 ring-primary' : ''
+   601→                  }`}
+   602→                >
+   603→                  <CardContent className="p-5">
+   604→                    <button
+   605→                      type="button"
+   606→                      onClick={() => setAuthMode('guest')}
+   607→                      className="flex w-full items-center gap-3 text-left"
+   608→                      aria-pressed={authMode === 'guest'}
+   609→                    >
+   610→                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent">
+   611→                        <User className="h-5 w-5 text-primary" />
+   612→                      </span>
+   613→                      <span>
+   614→                        <span className="block font-semibold">Commander en tant qu&apos;invité</span>
+   615→                        <span className="block text-xs text-muted-foreground">
+   616→                          Rapide, sans mot de passe à retenir
+   617→                        </span>
+   618→                      </span>
+   619→                    </button>
+   620→                    <div className="mt-4 space-y-3">
+   621→                      <div>
+   622→                        <Label htmlFor="co-name">Nom et prénom *</Label>
+   623→                        <Input
+   624→                          id="co-name"
+   625→                          className="mt-1"
+   626→                          value={form.customerName}
+   627→                          onChange={(e) => updateField({ customerName: e.target.value })}
+   628→                          placeholder="Ex. Awa Djibril"
+   629→                          autoComplete="name"
+   630→                        />
+   631→                      </div>
+   632→                      <div>
+   633→                        <Label htmlFor="co-email">E-mail *</Label>
+   634→                        <Input
+   635→                          id="co-email"
+   636→                          type="email"
+   637→                          className="mt-1"
+   638→                          value={form.customerEmail}
+   639→                          onChange={(e) => updateField({ customerEmail: e.target.value })}
+   640→                          placeholder="vous@exemple.com"
+   641→                          autoComplete="email"
+   642→                        />
+   643→                      </div>
+   644→                      <div>
+   645→                        <Label htmlFor="co-phone">Téléphone (WhatsApp si possible) *</Label>
+   646→                        <Input
+   647→                          id="co-phone"
+   648→                          type="tel"
+   649→                          className="mt-1"
+   650→                          value={form.customerPhone}
+   651→                          onChange={(e) => updateField({ customerPhone: e.target.value })}
+   652→                          placeholder="+229 01 97 00 00 00"
+   653→                          autoComplete="tel"
+   654→                        />
+   655→                      </div>
+   656→                    </div>
+   657→                  </CardContent>
+   658→                </Card>
+   659→
+   660→                {/* Connexion / inscription */}
+   661→                <Card
+   662→                  className={`transition-colors ${
+   663→                    authMode !== 'guest' ? 'border-primary shadow-md ring-1 ring-primary' : ''
+   664→                  }`}
+   665→                >
+   666→                  <CardContent className="p-5">
+   667→                    <button
+   668→                      type="button"
+   669→                      onClick={() => setAuthMode(authMode === 'guest' ? 'login' : authMode)}
+   670→                      className="flex w-full items-center gap-3 text-left"
+   671→                      aria-pressed={authMode !== 'guest'}
+   672→                    >
+   673→                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-noir">
+   674→                        <CreditCard className="h-5 w-5 text-amber-200" />
+   675→                      </span>
+   676→                      <span>
+   677→                        <span className="block font-semibold">Se connecter à mon compte</span>
+   678→                        <span className="block text-xs text-muted-foreground">
+   679→                          Retrouvez vos commandes et adresses
+   680→                        </span>
+   681→                      </span>
+   682→                    </button>
+   683→
+   684→                    {authMode === 'register' ? (
+   685→                      <div className="mt-4 space-y-3">
+   686→                        <div>
+   687→                          <Label htmlFor="rg-name">Nom et prénom *</Label>
+   688→                          <Input
+   689→                            id="rg-name"
+   690→                            className="mt-1"
+   691→                            value={registerData.name}
+   692→                            onChange={(e) => setRegisterData((d) => ({ ...d, name: e.target.value }))}
+   693→                            autoComplete="name"
+   694→                          />
+   695→                        </div>
+   696→                        <div>
+   697→                          <Label htmlFor="rg-email">E-mail *</Label>
+   698→                          <Input
+   699→                            id="rg-email"
+   700→                            type="email"
+   701→                            className="mt-1"
+   702→                            value={registerData.email}
+   703→                            onChange={(e) => setRegisterData((d) => ({ ...d, email: e.target.value }))}
+   704→                            autoComplete="email"
+   705→                          />
+   706→                        </div>
+   707→                        <div>
+   708→                          <Label htmlFor="rg-phone">Téléphone</Label>
+   709→                          <Input
+   710→                            id="rg-phone"
+   711→                            type="tel"
+   712→                            className="mt-1"
+   713→                            value={registerData.phone}
+   714→                            onChange={(e) => setRegisterData((d) => ({ ...d, phone: e.target.value }))}
+   715→                            autoComplete="tel"
+   716→                          />
+   717→                        </div>
+   718→                        <div>
+   719→                          <Label htmlFor="rg-pass">Mot de passe * (6 caractères minimum)</Label>
+   720→                          <Input
+   721→                            id="rg-pass"
+   722→                            type="password"
+   723→                            className="mt-1"
+   724→                            value={registerData.password}
+   725→                            onChange={(e) => setRegisterData((d) => ({ ...d, password: e.target.value }))}
+   726→                            autoComplete="new-password"
+   727→                          />
+   728→                        </div>
+   729→                        <div>
+   730→                          <Label htmlFor="rg-confirm">Confirmer le mot de passe *</Label>
+   731→                          <Input
+   732→                            id="rg-confirm"
+   733→                            type="password"
+   734→                            className="mt-1"
+   735→                            value={registerData.confirm}
+   736→                            onChange={(e) => setRegisterData((d) => ({ ...d, confirm: e.target.value }))}
+   737→                            autoComplete="new-password"
+   738→                          />
+   739→                        </div>
+   740→                        <Button
+   741→                          type="button"
+   742→                          className="h-11 w-full"
+   743→                          disabled={authLoading}
+   744→                          onClick={doRegister}
+   745→                        >
+   746→                          {authLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+   747→                          Créer mon compte
+   748→                        </Button>
+   749→                        <button
+   750→                          type="button"
+   751→                          className="w-full text-center text-sm text-primary underline underline-offset-4"
+   752→                          onClick={() => setAuthMode('login')}
+   753→                        >
+   754→                          J&apos;ai déjà un compte — me connecter
+   755→                        </button>
+   756→                      </div>
+   757→                    ) : (
+   758→                      <div className="mt-4 space-y-3">
+   759→                        <div>
+   760→                          <Label htmlFor="lg-email">E-mail</Label>
+   761→                          <Input
+   762→                            id="lg-email"
+   763→                            type="email"
+   764→                            className="mt-1"
+   765→                            value={loginData.email}
+   766→                            onChange={(e) => setLoginData((d) => ({ ...d, email: e.target.value }))}
+   767→                            autoComplete="email"
+   768→                          />
+   769→                        </div>
+   770→                        <div>
+   771→                          <Label htmlFor="lg-pass">Mot de passe</Label>
+   772→                          <Input
+   773→                            id="lg-pass"
+   774→                            type="password"
+   775→                            className="mt-1"
+   776→                            value={loginData.password}
+   777→                            onChange={(e) => setLoginData((d) => ({ ...d, password: e.target.value }))}
+   778→                            autoComplete="current-password"
+   779→                          />
+   780→                        </div>
+   781→                        <Button
+   782→                          type="button"
+   783→                          className="h-11 w-full"
+   784→                          disabled={authLoading}
+   785→                          onClick={doLogin}
+   786→                        >
+   787→                          {authLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+   788→                          Se connecter
+   789→                        </Button>
+   790→                        <button
+   791→                          type="button"
+   792→                          className="w-full text-center text-sm text-primary underline underline-offset-4"
+   793→                          onClick={() => setAuthMode('register')}
+   794→                        >
+   795→                          Créer un compte
+   796→                        </button>
+   797→                      </div>
+   798→                    )}
+   799→                  </CardContent>
+   800→                </Card>
+   801→              </div>
+   802→              <p className="mt-3 text-xs text-muted-foreground">
+   803→                Votre téléphone et votre e-mail servent uniquement au suivi de votre commande et à
+   804→                la confirmation du paiement par l&apos;atelier.
+   805→              </p>
+   806→            </section>
+   807→          )}
+   808→
+   809→          {/* ---------- ÉTAPE 2 : COORDONNÉES ---------- */}
+   810→          {step === 2 && (
+   811→            <section aria-label="Coordonnées de livraison">
+   812→              {account && account.addresses.length > 0 && (
+   813→                <Card className="mb-4">
+   814→                  <CardContent className="p-4">
+   815→                    <p className="text-sm font-semibold">Vos adresses enregistrées</p>
+   816→                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+   817→                      {account.addresses.map((a) => (
+   818→                        <button
+   819→                          key={a.id}
+   820→                          type="button"
+   821→                          onClick={() => {
+   822→                            updateField({
+   823→                              country: a.country || 'Bénin',
+   824→                              city: a.city,
+   825→                              commune: a.commune,
+   826→                              quarter: a.quarter,
+   827→                              street: a.street,
+   828→                              deliveryInstructions: a.instructions || form.deliveryInstructions,
+   829→                            })
+   830→                            toast.success(`Adresse « ${a.label} » appliquée.`)
+   831→                          }}
+   832→                          className="rounded-md border p-3 text-left transition-colors hover:border-primary hover:bg-accent/50"
+   833→                        >
+   834→                          <span className="block text-sm font-semibold">{a.label}</span>
+   835→                          <span className="mt-0.5 block text-xs text-muted-foreground">
+   836→                            {[a.quarter, a.street, a.commune, a.city, a.country]
+   837→                              .filter(Boolean)
+   838→                              .join(', ')}
+   839→                          </span>
+   840→                        </button>
+   841→                      ))}
+   842→                    </div>
+   843→                    <Button
+   844→                      variant="outline"
+   845→                      size="sm"
+   846→                      className="mt-3"
+   847→                      onClick={() => {
+   848→                        updateField({ city: '', commune: '', quarter: '', street: '', deliveryInstructions: '' })
+   849→                        toast.info('Nouvelle adresse : complétez les champs ci-dessous.')
+   850→                      }}
+   851→                    >
+   852→                      Utiliser une nouvelle adresse
+   853→                    </Button>
+   854→                  </CardContent>
+   855→                </Card>
+   856→              )}
+   857→
+   858→              <Card>
+   859→                <CardContent className="space-y-4 p-5 sm:p-6">
+   860→                  <div className="grid gap-4 sm:grid-cols-2">
+   861→                    <div>
+   862→                      <Label htmlFor="ad-country">Pays *</Label>
+   863→                      <Select
+   864→                        value={form.country}
+   865→                        onValueChange={(v) => {
+   866→                          updateField({ country: v })
+   867→                          if (selectedRateRef.current) {
+   868→                            // la destination change : on repart sur la suggestion serveur
+   869→                            selectedRateRef.current = ''
+   870→                            setSelectedRateId('')
+   871→                          }
+   872→                        }}
+   873→                      >
+   874→                        <SelectTrigger id="ad-country" className="mt-1">
+   875→                          <SelectValue placeholder="Choisissez votre pays" />
+   876→                        </SelectTrigger>
+   877→                        <SelectContent>
+   878→                          {COUNTRIES.map((c) => (
+   879→                            <SelectItem key={c} value={c}>
+   880→                              {c}
+   881→                            </SelectItem>
+   882→                          ))}
+   883→                        </SelectContent>
+   884→                      </Select>
+   885→                    </div>
+   886→                    <div>
+   887→                      <Label htmlFor="ad-city">Ville *</Label>
+   888→                      <Input
+   889→                        id="ad-city"
+   890→                        className="mt-1"
+   891→                        value={form.city}
+   892→                        onChange={(e) => updateField({ city: e.target.value })}
+   893→                        placeholder="Ex. Cotonou"
+   894→                        autoComplete="address-level2"
+   895→                      />
+   896→                    </div>
+   897→                    <div>
+   898→                      <Label htmlFor="ad-commune">Commune / région</Label>
+   899→                      <Input
+   900→                        id="ad-commune"
+   901→                        className="mt-1"
+   902→                        value={form.commune}
+   903→                        onChange={(e) => updateField({ commune: e.target.value })}
+   904→                        placeholder="Facultatif"
+   905→                        autoComplete="address-level3"
+   906→                      />
+   907→                    </div>
+   908→                    <div>
+   909→                      <Label htmlFor="ad-quarter">Quartier *</Label>
+   910→                      <Input
+   911→                        id="ad-quarter"
+   912→                        className="mt-1"
+   913→                        value={form.quarter}
+   914→                        onChange={(e) => updateField({ quarter: e.target.value })}
+   915→                        placeholder="Ex. Fidjrossè"
+   916→                        autoComplete="address-level4"
+   917→                      />
+   918→                    </div>
+   919→                    <div className="sm:col-span-2">
+   920→                      <Label htmlFor="ad-street">Rue ou repère *</Label>
+   921→                      <Input
+   922→                        id="ad-street"
+   923→                        className="mt-1"
+   924→                        value={form.street}
+   925→                        onChange={(e) => updateField({ street: e.target.value })}
+   926→                        placeholder="Ex. après la pharmacie du marché, maison bleue"
+   927→                        autoComplete="street-address"
+   928→                      />
+   929→                    </div>
+   930→                    <div className="sm:col-span-2">
+   931→                      <Label htmlFor="ad-instructions">Instructions complémentaires pour le livreur</Label>
+   932→                      <Textarea
+   933→                        id="ad-instructions"
+   934→                        className="mt-1"
+   935→                        rows={3}
+   936→                        value={form.deliveryInstructions}
+   937→                        onChange={(e) => updateField({ deliveryInstructions: e.target.value })}
+   938→                        placeholder="Facultatif : horaires, appeler avant d'arriver, laisser à la garderie…"
+   939→                      />
+   940→                    </div>
+   941→                  </div>
+   942→                  <p className="text-xs text-muted-foreground">
+   943→                    Seuls la commune et les instructions sont facultatifs. Si vous choisissez le
+   944→                    retrait à l&apos;atelier à l&apos;étape suivante, l&apos;adresse complète
+   945→                    devient facultative.
+   946→                  </p>
+   947→                </CardContent>
+   948→              </Card>
+   949→            </section>
+   950→          )}
+   951→
+   952→          {/* ---------- ÉTAPE 3 : LIVRAISON ---------- */}
+   953→          {step === 3 && (
+   954→            <section aria-label="Livraison">
+   955→              {/* Erreurs de personnalisation détectées par le serveur */}
+   956→              {errorItems.length > 0 && (
+   957→                <Alert className="mb-4 border-red-300 bg-red-50 text-red-900">
+   958→                  <AlertTriangle className="h-4 w-4" />
+   959→                  <AlertTitle>Complétez la personnalisation</AlertTitle>
+   960→                  <AlertDescription>
+   961→                    <div className="space-y-2">
+   962→                      {errorItems.map((i) => (
+   963→                        <div key={`${i.productId}-${i.name}`} className="text-sm">
+   964→                          <p className="font-semibold">{i.name}</p>
+   965→                          <ul className="ml-4 list-disc">
+   966→                            {i.errors.map((e) => (
+   967→                              <li key={e}>{e}</li>
+   968→                            ))}
+   969→                          </ul>
+   970→                          {i.slug && (
+   971→                            <Link
+   972→                              to={`/produit/${i.slug}`}
+   973→                              className="mt-1 inline-flex font-semibold text-red-800 underline underline-offset-4"
+   974→                            >
+   975→                              Corriger sur la fiche produit
+   976→                            </Link>
+   977→                          )}
+   978→                        </div>
+   979→                      ))}
+   980→                    </div>
+   981→                  </AlertDescription>
+   982→                </Alert>
+   983→              )}
+   984→
+   985→              {quoteLoading && (
+   986→                <div className="space-y-3">
+   987→                  <Skeleton className="h-20 w-full rounded-lg" />
+   988→                  <Skeleton className="h-20 w-full rounded-lg" />
+   989→                </div>
+   990→              )}
+   991→
+   992→              {!quoteLoading && quote && quote.shippingOptions.length > 0 && (
+   993→                <Card>
+   994→                  <CardContent className="p-5 sm:p-6">
+   995→                    <h2 className="font-display text-lg font-semibold">Mode de livraison</h2>
+   996→                    <p className="mt-1 text-sm text-muted-foreground">
+   997→                      Tarifs configurés par l&apos;atelier pour {form.city || form.country}.
+   998→                    </p>
+   999→                    <RadioGroup
+  1000→                      className="mt-4 gap-3"
+  1001→                      value={selectedRateId}
+  1002→                      onValueChange={chooseRate}
+  1003→                    >
+  1004→                      {quote.shippingOptions.map((o) => {
+  1005→                        const active = o.id === selectedRateId
+  1006→                        return (
+  1007→                          <Label
+  1008→                            key={o.id}
+  1009→                            htmlFor={`rate-${o.id}`}
+  1010→                            className={`flex cursor-pointer items-center gap-3 rounded-md border p-4 transition-colors ${
+  1011→                              active ? 'border-primary bg-accent/50' : 'hover:bg-accent/30'
+  1012→                            }`}
+  1013→                          >
+  1014→                            <RadioGroupItem id={`rate-${o.id}`} value={o.id} className="mt-0.5" />
+  1015→                            <span className="min-w-0 flex-1">
+  1016→                              <span className="block text-sm font-semibold">
+  1017→                                {DELIVERY_MODES[o.mode] || o.mode} — {o.carrier}
+  1018→                              </span>
+  1019→                              <span className="block text-xs text-muted-foreground">
+  1020→                                Livraison en {delayLabel(o.daysMin, o.daysMax)}
+  1021→                              </span>
+  1022→                            </span>
+  1023→                            <span className="shrink-0 text-sm font-bold text-primary">
+  1024→                              {o.price === 0
+  1025→                                ? quote.freeShippingApplied
+  1026→                                  ? 'Offerte'
+  1027→                                  : 'Gratuit'
+  1028→                                : formatXOF(o.price)}
+  1029→                            </span>
+  1030→                          </Label>
+  1031→                        )
+  1032→                      })}
+  1033→                    </RadioGroup>
+  1034→                  </CardContent>
+  1035→                </Card>
+  1036→              )}
+  1037→
+  1038→              {!quoteLoading && quote && quote.shippingNotAvailable && (
+  1039→                <Alert className="border-amber-300 bg-amber-50 text-amber-900">
+  1040→                  <AlertTriangle className="h-4 w-4" />
+  1041→                  <AlertTitle>Livraison non configurée pour cette destination</AlertTitle>
+  1042→                  <AlertDescription>
+  1043→                    <p>{quote.shippingMessage || 'Aucun tarif n\'est configuré pour cette destination.'}</p>
+  1044→                    <Button asChild className="mt-3" variant="outline">
+  1045→                      <Link to="/sur-mesure">Demander un devis de livraison</Link>
+  1046→                    </Button>
+  1047→                  </AlertDescription>
+  1048→                </Alert>
+  1049→              )}
+  1050→
+  1051→              {/* Délais */}
+  1052→              <Card className="mt-4">
+  1053→                <CardContent className="p-5 sm:p-6">
+  1054→                  <h2 className="font-display text-lg font-semibold">Délais estimés</h2>
+  1055→                  <dl className="mt-3 space-y-2 text-sm">
+  1056→                    <div className="flex items-start justify-between gap-3">
+  1057→                      <dt className="flex items-center gap-2 text-muted-foreground">
+  1058→                        <Hammer className="h-4 w-4 text-primary" /> Fabrication artisanale
+  1059→                      </dt>
+  1060→                      <dd className="text-right font-medium">
+  1061→                        {fabricationDaysMax > 0
+  1062→                          ? `${delayLabel(fabricationDaysMax, fabricationDaysMax)} — selon les créations du panier`
+  1063→                          : '—'}
+  1064→                      </dd>
+  1065→                    </div>
+  1066→                    <div className="flex items-start justify-between gap-3">
+  1067→                      <dt className="flex items-center gap-2 text-muted-foreground">
+  1068→                        <PackageOpen className="h-4 w-4 text-primary" /> Préparation
+  1069→                      </dt>
+  1070→                      <dd className="font-medium">1 à 2 jours ouvrés</dd>
+  1071→                    </div>
+  1072→                    <div className="flex items-start justify-between gap-3">
+  1073→                      <dt className="flex items-center gap-2 text-muted-foreground">
+  1074→                        <Truck className="h-4 w-4 text-primary" /> Transport
+  1075→                      </dt>
+  1076→                      <dd className="text-right font-medium">
+  1077→                        {selectedOption
+  1078→                          ? selectedOption.mode === 'retrait'
+  1079→                            ? 'Retrait à l\'atelier'
+  1080→                            : delayLabel(selectedOption.daysMin, selectedOption.daysMax)
+  1081→                          : 'À définir ci-dessus'}
+  1082→                      </dd>
+  1083→                    </div>
+  1084→                    <Separator className="my-2" />
+  1085→                    <div className="flex items-start justify-between gap-3">
+  1086→                      <dt className="flex items-center gap-2 font-semibold">
+  1087→                        <Clock className="h-4 w-4 text-primary" /> Délai total estimé
+  1088→                      </dt>
+  1089→                      <dd className="font-semibold text-primary">
+  1090→                        {selectedOption
+  1091→                          ? `${delayLabel(totalDaysEstimate, totalDaysEstimate)} environ (estimé)`
+  1092→                          : 'Choisissez un mode de livraison'}
+  1093→                      </dd>
+  1094→                    </div>
+  1095→                  </dl>
+  1096→                  <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+  1097→                    Les tarifs et délais affichés proviennent de la configuration réelle de
+  1098→                    l&apos;atelier — aucun montant n&apos;est inventé. Le délai total est une
+  1099→                    estimation : fabrication + préparation + transport.
+  1100→                  </p>
+  1101→                </CardContent>
+  1102→              </Card>
+  1103→            </section>
+  1104→          )}
+  1105→
+  1106→          {/* ---------- ÉTAPE 4 : PAIEMENT ---------- */}
+  1107→          {step === 4 && (
+  1108→            <section aria-label="Paiement">
+  1109→              {errorItems.length > 0 && (
+  1110→                <Alert className="mb-4 border-red-300 bg-red-50 text-red-900">
+  1111→                  <AlertTriangle className="h-4 w-4" />
+  1112→                  <AlertTitle>Complétez la personnalisation</AlertTitle>
+  1113→                  <AlertDescription>
+  1114→                    Corrigez les articles signalés (étape livraison) avant de confirmer :{' '}
+  1115→                    {errorItems.map((i) => i.name).join(', ')}.
+  1116→                  </AlertDescription>
+  1117→                </Alert>
+  1118→              )}
+  1119→
+  1120→              <Card>
+  1121→                <CardContent className="p-5 sm:p-6">
+  1122→                  <h2 className="font-display text-lg font-semibold">Moyen de paiement</h2>
+  1123→                  <RadioGroup
+  1124→                    className="mt-4 gap-3"
+  1125→                    value={paymentMethod}
+  1126→                    onValueChange={setPaymentMethodState}
+  1127→                  >
+  1128→                    {paymentOptions.map((p) => {
+  1129→                      const active = p.id === paymentMethod
+  1130→                      return (
+  1131→                        <div
+  1132→                          key={p.id}
+  1133→                          className={`rounded-md border p-4 transition-colors ${
+  1134→                            p.enabled
+  1135→                              ? active
+  1136→                                ? 'border-primary bg-accent/50'
+  1137→                                : 'hover:bg-accent/30'
+  1138→                              : 'opacity-60'
+  1139→                          } ${p.enabled ? 'cursor-pointer' : 'cursor-not-allowed'}`}
+  1140→                        >
+  1141→                          <Label
+  1142→                            htmlFor={`pay-${p.id}`}
+  1143→                            className={`flex items-start gap-3 ${p.enabled ? 'cursor-pointer' : 'cursor-not-allowed'}`}
+  1144→                          >
+  1145→                            <RadioGroupItem
+  1146→                              id={`pay-${p.id}`}
+  1147→                              value={p.id}
+  1148→                              disabled={!p.enabled}
+  1149→                              className="mt-0.5"
+  1150→                            />
+  1151→                            <span className="min-w-0 flex-1">
+  1152→                              <span className="block text-sm font-semibold">{p.label}</span>
+  1153→                              <span className="block text-xs leading-relaxed text-muted-foreground">
+  1154→                                {p.desc}
+  1155→                              </span>
+  1156→                              {!p.enabled && p.hint && (
+  1157→                                <span className="mt-1 block text-xs italic text-amber-700">
+  1158→                                  {p.hint}
+  1159→                                </span>
+  1160→                              )}
+  1161→                            </span>
+  1162→                          </Label>
+  1163→                        </div>
+  1164→                      )
+  1165→                    })}
+  1166→                  </RadioGroup>
+  1167→                </CardContent>
+  1168→              </Card>
+  1169→
+  1170→              <Alert className="mt-4 border-primary/40 bg-accent/60">
+  1171→                <CreditCard className="h-4 w-4 text-primary" />
+  1172→                <AlertTitle>Comment se passe le paiement ?</AlertTitle>
+  1173→                <AlertDescription>
+  1174→                  <p className="leading-relaxed">
+  1175→                    Votre commande est enregistrée avec le statut «&nbsp;Paiement en attente&nbsp;».
+  1176→                    Elle ne sera marquée comme payée qu&apos;après confirmation effective par
+  1177→                    l&apos;atelier. Vous recevrez les instructions (Mobile Money / virement) par
+  1178→                    e-mail et pourrez confirmer via WhatsApp.
+  1179→                  </p>
+  1180→                </AlertDescription>
+  1181→              </Alert>
+  1182→            </section>
+  1183→          )}
+  1184→
+  1185→          {/* Navigation étapes */}
+  1186→          <div className="mt-6 flex items-center justify-between gap-3">
+  1187→            <Button
+  1188→              variant="outline"
+  1189→              className="h-11 min-w-36"
+  1190→              disabled={step === 1}
+  1191→              onClick={() => goToStep(step - 1)}
+  1192→            >
+  1193→              <ChevronLeft className="h-4 w-4" />
+  1194→              Retour
+  1195→            </Button>
+  1196→            {step < 4 ? (
+  1197→              <Button className="h-11 min-w-36" onClick={tryContinue}>
+  1198→                Continuer
+  1199→                <ChevronRight className="h-4 w-4" />
+  1200→              </Button>
+  1201→            ) : (
+  1202→              <p className="text-sm text-muted-foreground">
+  1203→                Confirmez depuis le récapitulatif à droite.
+  1204→              </p>
+  1205→            )}
+  1206→          </div>
+  1207→        </div>
+  1208→
+  1209→        {/* Récapitulatif latéral */}
+  1210→        <aside className="h-fit lg:sticky lg:top-24">
+  1211→          <Card>
+  1212→            <CardContent className="p-5 sm:p-6">
+  1213→              <h2 className="font-display text-lg font-semibold">Votre commande</h2>
+  1214→
+  1215→              {/* Articles du devis serveur */}
+  1216→              <div className="mt-4 max-h-64 space-y-3 overflow-y-auto pr-1 custom-scrollbar">
+  1217→                {quote && !quoteLoading
+  1218→                  ? quote.items.map((qi, idx) => {
+  1219→                      const ci = items[idx]
+  1220→                      const short = ci ? shortCustomization(ci) : ''
+  1221→                      return (
+  1222→                        <div key={`${qi.productId}-${idx}`} className="flex gap-3">
+  1223→                          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md border bg-secondary">
+  1224→                            {qi.image ? (
+  1225→                              <Image
+  1226→                                src={qi.image}
+  1227→                                alt={qi.name}
+  1228→                                fill
+  1229→                                sizes="56px"
+  1230→                                className="object-cover"
+  1231→                              />
+  1232→                            ) : null}
+  1233→                          </div>
+  1234→                          <div className="min-w-0 flex-1">
+  1235→                            <p className="truncate text-sm font-medium">{qi.name}</p>
+  1236→                            <p className="text-xs text-muted-foreground">Quantité : {qi.quantity}</p>
+  1237→                            {short && (
+  1238→                              <p className="truncate text-xs text-primary" title={short}>
+  1239→                                {short}
+  1240→                              </p>
+  1241→                            )}
+  1242→                          </div>
+  1243→                          <span className="shrink-0 text-sm font-semibold">
+  1244→                            {formatXOF(qi.lineTotal)}
+  1245→                          </span>
+  1246→                        </div>
+  1247→                      )
+  1248→                    })
+  1249→                  : [0, 1].map((n) => <Skeleton key={n} className="h-14 w-full rounded-md" />)}
+  1250→              </div>
+  1251→
+  1252→              <Separator className="my-4" />
+  1253→
+  1254→              {/* Totaux validés serveur uniquement */}
+  1255→              {quote && !quoteLoading ? (
+  1256→                <dl className="space-y-2 text-sm">
+  1257→                  <div className="flex justify-between">
+  1258→                    <dt className="text-muted-foreground">Sous-total</dt>
+  1259→                    <dd className="font-medium">{formatXOF(quote.subtotal)}</dd>
+  1260→                  </div>
+  1261→                  <div className="flex justify-between">
+  1262→                    <dt className="text-muted-foreground">dont personnalisation</dt>
+  1263→                    <dd className="text-muted-foreground">{formatXOF(quote.customizationTotal)}</dd>
+  1264→                  </div>
+  1265→                  {quote.promo && quote.discount > 0 && (
+  1266→                    <div className="flex justify-between text-emerald-700">
+  1267→                      <dt>Remise ({quote.promo.code})</dt>
+  1268→                      <dd className="font-medium">- {formatXOF(quote.discount)}</dd>
+  1269→                    </div>
+  1270→                  )}
+  1271→                  <div className="flex justify-between">
+  1272→                    <dt className="text-muted-foreground">Livraison</dt>
+  1273→                    <dd className="font-medium">
+  1274→                      {selectedOption
+  1275→                        ? quote.totals.shipping === 0
+  1276→                          ? quote.freeShippingApplied
+  1277→                            ? 'Offerte'
+  1278→                            : 'Gratuite'
+  1279→                          : formatXOF(quote.totals.shipping)
+  1280→                        : 'Choix à l\'étape 3'}
+  1281→                    </dd>
+  1282→                  </div>
+  1283→                  <Separator className="my-3" />
+  1284→                  <div className="flex items-baseline justify-between">
+  1285→                    <dt className="font-display text-base font-semibold">TOTAL</dt>
+  1286→                    <dd className="font-display text-2xl font-bold text-primary">
+  1287→                      {formatXOF(quote.totals.total)}
+  1288→                    </dd>
+  1289→                  </div>
+  1290→                </dl>
+  1291→              ) : (
+  1292→                <div className="space-y-2">
+  1293→                  <Skeleton className="h-5 w-3/4" />
+  1294→                  <Skeleton className="h-5 w-1/2" />
+  1295→                  <Skeleton className="h-8 w-2/3" />
+  1296→                </div>
+  1297→              )}
+  1298→
+  1299→              {/* Code promo */}
+  1300→              <div className="mt-5 rounded-md border bg-secondary/50 p-3">
+  1301→                {promoApplied ? (
+  1302→                  <div className="flex items-center justify-between gap-2">
+  1303→                    <span className="inline-flex items-center gap-2 text-sm">
+  1304→                      <Tag className="h-4 w-4 text-emerald-700" />
+  1305→                      <span className="font-semibold">{promoApplied}</span>
+  1306→                      <Badge variant="secondary">Appliqué</Badge>
+  1307→                    </span>
+  1308→                    <Button
+  1309→                      variant="ghost"
+  1310→                      size="icon"
+  1311→                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+  1312→                      onClick={removePromo}
+  1313→                      aria-label="Retirer le code promotionnel"
+  1314→                    >
+  1315→                      <X className="h-4 w-4" />
+  1316→                    </Button>
+  1317→                  </div>
+  1318→                ) : (
+  1319→                  <>
+  1320→                    <Label htmlFor="promo" className="text-sm">
+  1321→                      Code promotionnel
+  1322→                    </Label>
+  1323→                    <div className="mt-2 flex gap-2">
+  1324→                      <Input
+  1325→                        id="promo"
+  1326→                        className="h-10 uppercase"
+  1327→                        placeholder="Ex. ALX10"
+  1328→                        value={promoInput}
+  1329→                        onChange={(e) => setPromoInput(e.target.value)}
+  1330→                        onKeyDown={(e) => {
+  1331→                          if (e.key === 'Enter') {
+  1332→                            e.preventDefault()
+  1333→                            void applyPromo()
+  1334→                          }
+  1335→                        }}
+  1336→                      />
+  1337→                      <Button
+  1338→                        variant="outline"
+  1339→                        className="h-10 shrink-0"
+  1340→                        disabled={promoChecking || !quote}
+  1341→                        onClick={() => void applyPromo()}
+  1342→                      >
+  1343→                        {promoChecking ? (
+  1344→                          <Loader2 className="h-4 w-4 animate-spin" />
+  1345→                        ) : (
+  1346→                          'Appliquer'
+  1347→                        )}
+  1348→                      </Button>
+  1349→                    </div>
+  1350→                  </>
+  1351→                )}
+  1352→              </div>
+  1353→
+  1354→              {/* Confirmation */}
+  1355→              <Button
+  1356→                size="lg"
+  1357→                className="mt-5 h-12 w-full text-base"
+  1358→                disabled={!canPlace}
+  1359→                onClick={() => void placeOrder()}
+  1360→              >
+  1361→                {placing ? (
+  1362→                  <>
+  1363→                    <Loader2 className="h-5 w-5 animate-spin" />
+  1364→                    Enregistrement…
+  1365→                  </>
+  1366→                ) : (
+  1367→                  'Confirmer ma commande'
+  1368→                )}
+  1369→              </Button>
+  1370→              {!canPlace && !placing && (
+  1371→                <p className="mt-2 text-center text-xs leading-relaxed text-muted-foreground">
+  1372→                  {quoteLoading
+  1373→                    ? 'Calcul des montants en cours…'
+  1374→                    : errorItems.length > 0
+  1375→                      ? 'Complétez la personnalisation des articles signalés.'
+  1376→                      : quote?.shippingNotAvailable
+  1377→                        ? 'Demandez un devis de livraison pour cette destination.'
+  1378→                        : !selectedRateId
+  1379→                          ? 'Choisissez un mode de livraison à l\'étape 3.'
+  1380→                          : 'Complétez les étapes précédentes pour confirmer.'}
+  1381→                </p>
+  1382→              )}
+  1383→              <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+  1384→                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+  1385→                Aucun débit automatique : l&apos;atelier confirme chaque paiement manuellement avant
+  1386→                fabrication.
+  1387→              </p>
+  1388→            </CardContent>
+  1389→          </Card>
+  1390→        </aside>
+  1391→      </div>
+  1392→    </div>
+  1393→  )
+  1394→}
+  1395→

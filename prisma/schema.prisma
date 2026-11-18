@@ -1,0 +1,244 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// NOTE: SQLite + Prisma : les listes/objets sont stockés en JSON dans des champs String.
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String    @default("")
+  image       String    @default("")
+  order       Int       @default(0)
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+}
+
+model Product {
+  id                String   @id @default(cuid())
+  name              String
+  slug              String   @unique
+  shortDescription  String   @default("")
+  description       String   @default("")
+  basePrice         Int      @default(0) // en FCFA (XOF, sans décimales)
+  images            String   @default("[]") // JSON: string[]
+  materials         String   @default("")
+  dimensions        String   @default("")
+  colors            String   @default("[]") // JSON: {value,label}[]
+  variants          String   @default("[]") // JSON: VariantGroup[]
+  stock             Int      @default(0)
+  availability      String   @default("made_to_order") // in_stock | made_to_order | custom_only
+  customizable      Boolean  @default(false)
+  optionsConfig     String   @default("[]") // JSON: OptionGroup[]
+  fabricationDays   Int      @default(7)
+  careInstructions  String   @default("")
+  featured          Boolean  @default(false)
+  isNew             Boolean  @default(false)
+  bestSeller        Boolean  @default(false)
+  demo              Boolean  @default(true)
+  active            Boolean  @default(true)
+  salesCount        Int      @default(0)
+  categoryId        String?
+  category          Category? @relation(fields: [categoryId], references: [id])
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  reviews           Review[]
+  orderItems        OrderItem[]
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  rating    Int      @default(5)
+  text      String   @default("")
+  approved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  name      String
+  city      String   @default("")
+  rating    Int      @default(5)
+  text      String
+  product   String   @default("")
+  approved  Boolean  @default(true)
+  featured  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model PromoCode {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  type      String    @default("percent") // percent | fixed
+  value     Int       @default(0)
+  minAmount Int       @default(0)
+  active    Boolean   @default(true)
+  maxUses   Int       @default(0) // 0 = illimité
+  uses      Int       @default(0)
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model ShippingRate {
+  id        String   @id @default(cuid())
+  country   String
+  city      String   @default("") // vide = toutes les villes du pays
+  mode      String   @default("domicile") // domicile | relais | retrait | express | standard
+  carrier   String   @default("")
+  price     Int      @default(0)
+  daysMin   Int      @default(2)
+  daysMax   Int      @default(5)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model Customer {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String    @default("")
+  phone        String    @default("")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  addresses    Address[]
+  orders       Order[]
+  sessions     Session[]
+}
+
+model Address {
+  id           String   @id @default(cuid())
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  label        String   @default("Domicile")
+  country      String   @default("Bénin")
+  city         String   @default("")
+  commune      String   @default("")
+  quarter      String   @default("")
+  street       String   @default("")
+  instructions String   @default("")
+  createdAt    DateTime @default(now())
+}
+
+model Session {
+  id         String    @id // token
+  role       String    @default("customer") // customer | admin
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+model Order {
+  id                   String      @id @default(cuid())
+  number               String      @unique
+  customerId           String?
+  customer             Customer?   @relation(fields: [customerId], references: [id])
+  customerName         String
+  customerPhone        String
+  customerEmail        String
+  country              String
+  city                 String
+  commune              String      @default("")
+  quarter              String      @default("")
+  street               String      @default("")
+  deliveryInstructions String      @default("")
+  deliveryMode         String      @default("domicile")
+  shippingLabel        String      @default("")
+  shippingPrice        Int         @default(0)
+  shippingDaysMin      Int         @default(0)
+  shippingDaysMax      Int         @default(0)
+  subtotal             Int         @default(0)
+  customizationTotal   Int         @default(0)
+  discount             Int         @default(0)
+  promoCode            String      @default("")
+  total                Int         @default(0)
+  fabricationDays      Int         @default(0)
+  paymentMethod        String      @default("mobile_money") // mobile_money | bank_transfer | card | cod
+  paymentStatus        String      @default("en_attente") // en_attente | confirme | rembourse
+  status               String      @default("recue")
+  trackingNumber       String      @default("")
+  internalNotes        String      @default("")
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+  items                OrderItem[]
+  events               OrderEvent[]
+}
+
+model OrderItem {
+  id                      String  @id @default(cuid())
+  orderId                 String
+  order                   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId               String?
+  product                 Product? @relation(fields: [productId], references: [id])
+  name                    String
+  image                   String  @default("")
+  unitBasePrice           Int     @default(0)
+  unitVariantPrice        Int     @default(0)
+  unitCustomizationPrice  Int     @default(0)
+  variantSelections       String  @default("{}") // JSON: Record<string,string>
+  optionAnswers           String  @default("{}") // JSON: Record<string,string>
+  optionConfig            String  @default("[]") // JSON: OptionGroup[] (snapshot)
+  quantity                Int     @default(1)
+  lineTotal               Int     @default(0)
+}
+
+model OrderEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    String
+  message   String   @default("")
+  actor     String   @default("system") // system | admin | client
+  createdAt DateTime @default(now())
+}
+
+model CustomRequest {
+  id           String   @id @default(cuid())
+  name         String
+  phone        String
+  email        String
+  type         String   @default("")
+  description  String
+  budget       String   @default("")
+  dimensions   String   @default("")
+  desiredDate  String   @default("")
+  inspiration  String   @default("")
+  attachments  String   @default("[]") // JSON: string[] (urls)
+  status       String   @default("nouvelle") // nouvelle | en_cours | devis_envoye | acceptee | refusee
+  quoteMessage String   @default("")
+  quotePrice   Int      @default(0)
+  quoteDays    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String   @default("")
+  updatedAt DateTime @updatedAt
+}

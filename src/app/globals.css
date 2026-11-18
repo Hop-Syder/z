@@ -1,0 +1,158 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-gold: var(--gold);
+  --color-ivory: var(--ivory);
+  --color-sand: var(--sand);
+  --color-noir: var(--noir);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.5rem;
+  /* Alixco Luxe : orange principal, noir profond, ivoire */
+  --background: #FDFBF6;            /* blanc cassé / ivoire */
+  --foreground: #1C1712;            /* noir profond chaud */
+  --card: #FFFFFF;
+  --card-foreground: #1C1712;
+  --popover: #FFFFFF;
+  --popover-foreground: #1C1712;
+  --primary: #EA580C;               /* orange principal */
+  --primary-foreground: #FFF8F2;
+  --secondary: #F5EFE6;             /* beige sable */
+  --secondary-foreground: #2A2118;
+  --muted: #F5EFE6;
+  --muted-foreground: #7A6A58;
+  --accent: #FBEADB;                /* orange très clair */
+  --accent-foreground: #9A3412;
+  --destructive: #C0392B;
+  --border: #E9E0D2;
+  --input: #E4D9C8;
+  --ring: #EA580C;
+  --chart-1: #EA580C;
+  --chart-2: #C9A227;
+  --chart-3: #1C1712;
+  --chart-4: #D97706;
+  --chart-5: #A8742C;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #1C1712;
+  --sidebar-primary: #EA580C;
+  --sidebar-primary-foreground: #FFF8F2;
+  --sidebar-accent: #FBEADB;
+  --sidebar-accent-foreground: #9A3412;
+  --sidebar-border: #E9E0D2;
+  --sidebar-ring: #EA580C;
+  /* Couleurs de marque */
+  --gold: #C9A227;
+  --ivory: #FDFBF6;
+  --sand: #F5EFE6;
+  --noir: #17120D;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "liga" 1, "kern" 1;
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.01em;
+  }
+}
+
+/* Police d'élégance pour les titres (sans dépendance réseau) */
+.font-display {
+  font-family: Georgia, "Times New Roman", "Playfair Display", serif;
+}
+
+/* Scrollbar personnalisée */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #D8CBB6;
+  border-radius: 8px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #C4B29A;
+}
+
+/* Respect des zones sûres iOS pour les éléments flottants */
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Animation d'icône du dock mobile (style 21st.dev : pop élastique à l'activation) */
+@keyframes dock-pop {
+  0% {
+    transform: translateY(1px) scale(0.82);
+    opacity: 0.6;
+  }
+  55% {
+    transform: translateY(-3px) scale(1.14);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.dock-icon-active {
+  animation: dock-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-icon-active {
+    animation: none;
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+}
