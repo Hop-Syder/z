@@ -477,7 +477,7 @@ export function ProductView({ slug }: { slug: string }) {
                     {formatXOF(product.basePrice)}
                   </p>
                   {product.shortDescription && (
-                    <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                    <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base line-clamp-2">
                       {product.shortDescription}
                     </p>
                   )}

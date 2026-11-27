@@ -61,9 +61,6 @@ export function ProductCard({ product, priority }: { product: Product; priority?
           <span className="text-xs uppercase tracking-wide text-muted-foreground">{product.categoryName}</span>
         )}
         <h3 className="font-display text-base font-semibold leading-snug line-clamp-2">{product.name}</h3>
-        {product.shortDescription && (
-          <p className="text-sm text-muted-foreground line-clamp-2">{product.shortDescription}</p>
-        )}
         <div className="mt-auto flex items-center justify-between pt-2">
           <span className="text-lg font-bold text-primary">{formatXOF(product.basePrice)}</span>
           {avail && <span className="text-xs text-muted-foreground">{avail.label}</span>}
