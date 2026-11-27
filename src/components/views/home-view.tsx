@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
 import { motion } from 'framer-motion'
 import { toast } from 'sonner'
@@ -25,13 +25,13 @@ import {
 import { Link } from '@/lib/router'
 import { api } from '@/lib/api'
 import { useI18n } from '@/lib/i18n'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ProductCard } from '@/components/shop/product-card'
 import { SectionTitle } from '@/components/shop/section-title'
 import { StarRating } from '@/components/shop/star-rating'
 import { NewsletterForm } from '@/components/shop/newsletter-form'
+import { HeroCarousel, type HeroFallback } from '@/components/shop/hero-carousel'
 import type { Category, Product, SettingsDTO, TestimonialDTO } from '@/lib/types'
 
 type HomeSettings = Pick<
@@ -147,81 +147,49 @@ export function HomeView() {
   const heroVal = (field: string) => (homeContent?.hero?.[`home.hero.${field}`] || '').trim()
   const showOn = (field: string) => homeContent?.show?.[`home.show.${field}`] !== false
 
-  const heroImage = heroVal('image') || '/images/hero.jpg'
-  const heroImageMobile = heroVal('imageMobile')
-  const heroAlt = t('home.hero.alt')
-  const cta1Href = heroVal('cta1Href') || '/catalogue'
-  const cta2Href = heroVal('cta2Href') || '/catalogue?custom=1'
+  // Produits poussés en tête de la boutique (section 1) : mis en avant,
+  // puis meilleures ventes et nouveautés, sans doublon, limité pour rester lisible.
+  const heroSlides = useMemo(() => {
+    if (!data) return []
+    const seen = new Set<string>()
+    const out: Product[] = []
+    for (const p of [...data.featured, ...data.bestSellers, ...data.newArrivals]) {
+      if (seen.has(p.id) || !p.images?.length) continue
+      seen.add(p.id)
+      out.push(p)
+      if (out.length >= 6) break
+    }
+    return out
+  }, [data])
+
+  // Repli éditorial (pilotable back-office) affiché uniquement si aucun produit
+  // n'est disponible pour le carrousel.
+  const heroFallback: HeroFallback | undefined = data
+    ? {
+        image: heroVal('image') || '/images/hero.jpg',
+        imageMobile: heroVal('imageMobile') || undefined,
+        alt: t('home.hero.alt'),
+        badge: heroVal('badge') || t('home.hero.badge'),
+        title: heroVal('title') || t('home.hero.title'),
+        subtitle: heroVal('subtitle') || t('home.hero.subtitle'),
+        cta1Href: heroVal('cta1Href') || '/catalogue',
+        cta1Label: heroVal('cta1Label') || t('home.cta.catalog'),
+        cta2Href: heroVal('cta2Href') || '/catalogue?custom=1',
+        cta2Label: heroVal('cta2Label') || t('home.cta.customize'),
+      }
+    : undefined
+
   const deliveryImage = heroVal('deliveryImage') || '/images/livraison.jpg'
 
   return (
     <div className="flex flex-col">
-      {/* 1. HERO */}
-      <section className="relative flex min-h-[88svh] items-center justify-center overflow-hidden bg-noir">
-        <Image
-          src={heroImage}
-          alt={heroAlt}
-          fill
-          priority
-          sizes="100vw"
-          className={`object-cover ${heroImageMobile ? 'hidden md:block' : ''}`}
-        />
-        {heroImageMobile && (
-          <Image
-            src={heroImageMobile}
-            alt={heroAlt}
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover md:hidden"
-          />
-        )}
-        <div
-          className="absolute inset-0 bg-gradient-to-b from-noir/70 via-noir/45 to-noir/85"
-          aria-hidden="true"
-        />
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
-          className="relative z-10 mx-auto flex max-w-3xl flex-col items-center px-4 py-24 text-center text-ivory"
-        >
-          {data?.settings.demoData && (
-            <Badge
-              variant="outline"
-              className="mb-6 border-amber-200/40 bg-noir/50 text-amber-200 backdrop-blur"
-            >
-              {t('home.badge.demo')}
-            </Badge>
-          )}
-          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">
-            {heroVal('badge') || t('home.hero.badge')}
-          </p>
-          <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
-            {heroVal('title') || t('home.hero.title')}
-          </h1>
-          <p className="mt-5 max-w-2xl text-sm leading-relaxed text-stone-200 sm:text-base">
-            {heroVal('subtitle') || t('home.hero.subtitle')}
-          </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Button asChild size="lg" className="h-11 px-6">
-              <Link to={cta1Href}>{heroVal('cta1Label') || t('home.cta.catalog')}</Link>
-            </Button>
-            <Button
-              asChild
-              size="lg"
-              variant="outline"
-              className="h-11 border-ivory/60 bg-transparent px-6 text-ivory hover:bg-ivory hover:text-noir"
-            >
-              <Link to={cta2Href}>{heroVal('cta2Label') || t('home.cta.customize')}</Link>
-            </Button>
-          </div>
-          <div className="mt-8 inline-flex items-center gap-2 rounded-full border border-amber-200/30 bg-noir/50 px-4 py-2 text-xs text-amber-100 backdrop-blur">
-            <Truck className="h-4 w-4 text-amber-400" aria-hidden="true" />
-            {t('home.hero.shipping')}
-          </div>
-        </motion.div>
-      </section>
+      {/* 1. HERO — carrousel de produits orienté commande */}
+      <HeroCarousel
+        products={heroSlides}
+        loading={loading}
+        demo={data?.settings.demoData}
+        fallback={heroFallback}
+      />
 
       {/* Erreur de chargement */}
       {failed && (

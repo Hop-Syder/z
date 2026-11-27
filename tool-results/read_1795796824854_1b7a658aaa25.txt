@@ -1,0 +1,666 @@
+     1→'use client'
+     2→
+     3→import { useEffect, useState } from 'react'
+     4→import Image from 'next/image'
+     5→import { motion } from 'framer-motion'
+     6→import { toast } from 'sonner'
+     7→import {
+     8→  AlertTriangle,
+     9→  ArrowRight,
+    10→  BadgePercent,
+    11→  Check,
+    12→  Eye,
+    13→  Gem,
+    14→  Globe,
+    15→  Image as ImageIcon,
+    16→  MapPin,
+    17→  Package,
+    18→  PackageSearch,
+    19→  RefreshCw,
+    20→  Search,
+    21→  ShieldCheck,
+    22→  Truck,
+    23→  Wand2,
+    24→} from 'lucide-react'
+    25→import { Link } from '@/lib/router'
+    26→import { api } from '@/lib/api'
+    27→import { useI18n } from '@/lib/i18n'
+    28→import { Badge } from '@/components/ui/badge'
+    29→import { Button } from '@/components/ui/button'
+    30→import { Skeleton } from '@/components/ui/skeleton'
+    31→import { ProductCard } from '@/components/shop/product-card'
+    32→import { SectionTitle } from '@/components/shop/section-title'
+    33→import { StarRating } from '@/components/shop/star-rating'
+    34→import { NewsletterForm } from '@/components/shop/newsletter-form'
+    35→import type { Category, Product, SettingsDTO, TestimonialDTO } from '@/lib/types'
+    36→
+    37→type HomeSettings = Pick<
+    38→  SettingsDTO,
+    39→  'facebookUrl' | 'instagramUrl' | 'whatsappNumber' | 'announcement' | 'demoData'
+    40→>
+    41→
+    42→/** Contenu éditorial de la page d'accueil (pilotable depuis le back-office). */
+    43→type HomeContent = {
+    44→  hero?: Record<string, string>
+    45→  show?: Record<string, boolean>
+    46→}
+    47→
+    48→type HomeData = {
+    49→  categories: Category[]
+    50→  featured: Product[]
+    51→  newArrivals: Product[]
+    52→  bestSellers: Product[]
+    53→  testimonials: TestimonialDTO[]
+    54→  gallery: { image: string; name: string; slug: string }[]
+    55→  settings: HomeSettings
+    56→}
+    57→
+    58→const STEPS = [
+    59→  { icon: Search, titleKey: 'home.how.s1.title', textKey: 'home.how.s1.text' },
+    60→  { icon: Wand2, titleKey: 'home.how.s2.title', textKey: 'home.how.s2.text' },
+    61→  { icon: ShieldCheck, titleKey: 'home.how.s3.title', textKey: 'home.how.s3.text' },
+    62→  { icon: Truck, titleKey: 'home.how.s4.title', textKey: 'home.how.s4.text' },
+    63→]
+    64→
+    65→const CUSTOM_ARGUMENTS = [
+    66→  { icon: Gem, titleKey: 'home.custom.arg1.title', textKey: 'home.custom.arg1.text' },
+    67→  { icon: ImageIcon, titleKey: 'home.custom.arg2.title', textKey: 'home.custom.arg2.text' },
+    68→  { icon: Package, titleKey: 'home.custom.arg3.title', textKey: 'home.custom.arg3.text' },
+    69→]
+    70→
+    71→const MADE_TO_ORDER_POINT_KEYS = ['home.made.p1', 'home.made.p2', 'home.made.p3']
+    72→
+    73→const CRAFT_POINT_KEYS = ['home.craft.p1', 'home.craft.p2', 'home.craft.p3']
+    74→
+    75→const DELIVERY_POINTS = [
+    76→  { icon: MapPin, titleKey: 'home.delivery.p1.title', textKey: 'home.delivery.p1.text' },
+    77→  { icon: Globe, titleKey: 'home.delivery.p2.title', textKey: 'home.delivery.p2.text' },
+    78→  { icon: PackageSearch, titleKey: 'home.delivery.p3.title', textKey: 'home.delivery.p3.text' },
+    79→  { icon: BadgePercent, titleKey: 'home.delivery.p4.title', textKey: 'home.delivery.p4.text' },
+    80→]
+    81→
+    82→/** Apparition au scroll, très subtile (opacity + 12px). */
+    83→function FadeIn({
+    84→  children,
+    85→  className,
+    86→  delay = 0,
+    87→}: {
+    88→  children: React.ReactNode
+    89→  className?: string
+    90→  delay?: number
+    91→}) {
+    92→  return (
+    93→    <motion.div
+    94→      className={className}
+    95→      initial={{ opacity: 0, y: 12 }}
+    96→      whileInView={{ opacity: 1, y: 0 }}
+    97→      viewport={{ once: true, margin: '-40px' }}
+    98→      transition={{ duration: 0.4, ease: 'easeOut', delay }}
+    99→    >
+   100→      {children}
+   101→    </motion.div>
+   102→  )
+   103→}
+   104→
+   105→export function HomeView() {
+   106→  const { t } = useI18n()
+   107→  const [data, setData] = useState<HomeData | null>(null)
+   108→  const [failed, setFailed] = useState(false)
+   109→  const [reloadKey, setReloadKey] = useState(0)
+   110→  const [homeContent, setHomeContent] = useState<HomeContent | null>(null)
+   111→
+   112→  const loading = !data && !failed
+   113→
+   114→  useEffect(() => {
+   115→    let cancelled = false
+   116→    api
+   117→      .get<HomeData>('/api/home')
+   118→      .then((d) => {
+   119→        if (cancelled) return
+   120→        setData(d)
+   121→        setFailed(false)
+   122→      })
+   123→      .catch(() => {
+   124→        if (cancelled) return
+   125→        setFailed(true)
+   126→        toast.error(t('home.error.load'))
+   127→      })
+   128→    api
+   129→      .get<{ settings: { home?: HomeContent } }>('/api/settings')
+   130→      .then((d) => {
+   131→        if (cancelled) return
+   132→        setHomeContent(d.settings.home || null)
+   133→      })
+   134→      .catch(() => {})
+   135→    return () => {
+   136→      cancelled = true
+   137→    }
+   138→  }, [reloadKey, t])
+   139→
+   140→  const retry = () => {
+   141→    setFailed(false)
+   142→    setReloadKey((k) => k + 1)
+   143→  }
+   144→
+   145→  // Contenu éditorial : la valeur saisie par l'administrateur prime, sinon
+   146→  // on retombe sur le texte par défaut traduit.
+   147→  const heroVal = (field: string) => (homeContent?.hero?.[`home.hero.${field}`] || '').trim()
+   148→  const showOn = (field: string) => homeContent?.show?.[`home.show.${field}`] !== false
+   149→
+   150→  const heroImage = heroVal('image') || '/images/hero.jpg'
+   151→  const heroImageMobile = heroVal('imageMobile')
+   152→  const heroAlt = t('home.hero.alt')
+   153→  const cta1Href = heroVal('cta1Href') || '/catalogue'
+   154→  const cta2Href = heroVal('cta2Href') || '/catalogue?custom=1'
+   155→  const deliveryImage = heroVal('deliveryImage') || '/images/livraison.jpg'
+   156→
+   157→  return (
+   158→    <div className="flex flex-col">
+   159→      {/* 1. HERO */}
+   160→      <section className="relative flex min-h-[88svh] items-center justify-center overflow-hidden bg-noir">
+   161→        <Image
+   162→          src={heroImage}
+   163→          alt={heroAlt}
+   164→          fill
+   165→          priority
+   166→          sizes="100vw"
+   167→          className={`object-cover ${heroImageMobile ? 'hidden md:block' : ''}`}
+   168→        />
+   169→        {heroImageMobile && (
+   170→          <Image
+   171→            src={heroImageMobile}
+   172→            alt={heroAlt}
+   173→            fill
+   174→            priority
+   175→            sizes="100vw"
+   176→            className="object-cover md:hidden"
+   177→          />
+   178→        )}
+   179→        <div
+   180→          className="absolute inset-0 bg-gradient-to-b from-noir/70 via-noir/45 to-noir/85"
+   181→          aria-hidden="true"
+   182→        />
+   183→        <motion.div
+   184→          initial={{ opacity: 0, y: 12 }}
+   185→          animate={{ opacity: 1, y: 0 }}
+   186→          transition={{ duration: 0.5, ease: 'easeOut' }}
+   187→          className="relative z-10 mx-auto flex max-w-3xl flex-col items-center px-4 py-24 text-center text-ivory"
+   188→        >
+   189→          {data?.settings.demoData && (
+   190→            <Badge
+   191→              variant="outline"
+   192→              className="mb-6 border-amber-200/40 bg-noir/50 text-amber-200 backdrop-blur"
+   193→            >
+   194→              {t('home.badge.demo')}
+   195→            </Badge>
+   196→          )}
+   197→          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">
+   198→            {heroVal('badge') || t('home.hero.badge')}
+   199→          </p>
+   200→          <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
+   201→            {heroVal('title') || t('home.hero.title')}
+   202→          </h1>
+   203→          <p className="mt-5 max-w-2xl text-sm leading-relaxed text-stone-200 sm:text-base">
+   204→            {heroVal('subtitle') || t('home.hero.subtitle')}
+   205→          </p>
+   206→          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+   207→            <Button asChild size="lg" className="h-11 px-6">
+   208→              <Link to={cta1Href}>{heroVal('cta1Label') || t('home.cta.catalog')}</Link>
+   209→            </Button>
+   210→            <Button
+   211→              asChild
+   212→              size="lg"
+   213→              variant="outline"
+   214→              className="h-11 border-ivory/60 bg-transparent px-6 text-ivory hover:bg-ivory hover:text-noir"
+   215→            >
+   216→              <Link to={cta2Href}>{heroVal('cta2Label') || t('home.cta.customize')}</Link>
+   217→            </Button>
+   218→          </div>
+   219→          <div className="mt-8 inline-flex items-center gap-2 rounded-full border border-amber-200/30 bg-noir/50 px-4 py-2 text-xs text-amber-100 backdrop-blur">
+   220→            <Truck className="h-4 w-4 text-amber-400" aria-hidden="true" />
+   221→            {t('home.hero.shipping')}
+   222→          </div>
+   223→        </motion.div>
+   224→      </section>
+   225→
+   226→      {/* Erreur de chargement */}
+   227→      {failed && (
+   228→        <div className="mx-auto flex w-full max-w-md flex-col items-center px-4 py-20 text-center">
+   229→          <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-accent">
+   230→            <AlertTriangle className="h-7 w-7 text-primary" aria-hidden="true" />
+   231→          </span>
+   232→          <h2 className="font-display text-lg font-semibold">{t('home.error.title')}</h2>
+   233→          <p className="mt-1 text-sm text-muted-foreground">{t('home.error.text')}</p>
+   234→          <Button onClick={retry} className="mt-5 h-11">
+   235→            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+   236→            {t('home.error.retry')}
+   237→          </Button>
+   238→        </div>
+   239→      )}
+   240→
+   241→      {/* Squelette de chargement */}
+   242→      {loading && (
+   243→        <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:py-20">
+   244→          <Skeleton className="mx-auto mb-3 h-4 w-40" />
+   245→          <Skeleton className="mx-auto mb-2 h-8 w-72" />
+   246→          <Skeleton className="mx-auto mb-8 h-4 w-96 max-w-full" />
+   247→          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+   248→            {Array.from({ length: 6 }).map((_, i) => (
+   249→              <Skeleton key={i} className="aspect-[4/3] rounded-xl" />
+   250→            ))}
+   251→          </div>
+   252→          <div className="mt-12 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+   253→            {Array.from({ length: 4 }).map((_, i) => (
+   254→              <div key={i} className="space-y-3">
+   255→                <Skeleton className="aspect-square rounded-lg" />
+   256→                <Skeleton className="h-4 w-3/4" />
+   257→                <Skeleton className="h-4 w-1/2" />
+   258→              </div>
+   259→            ))}
+   260→          </div>
+   261→        </div>
+   262→      )}
+   263→
+   264→      {data && (
+   265→        <>
+   266→          {/* 2. CATÉGORIES PRINCIPALES */}
+   267→          {showOn('categories') && data.categories.length > 0 && (
+   268→            <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:py-20">
+   269→              <FadeIn>
+   270→                <SectionTitle
+   271→                  overline={t('home.cat.overline')}
+   272→                  title={t('home.cat.title')}
+   273→                  subtitle={t('home.cat.subtitle')}
+   274→                />
+   275→              </FadeIn>
+   276→              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+   277→                {data.categories.map((c) => (
+   278→                  <Link
+   279→                    key={c.id}
+   280→                    to={`/categorie/${c.slug}`}
+   281→                    className="group relative block aspect-[4/3] overflow-hidden rounded-xl border bg-secondary"
+   282→                    aria-label={t('home.cat.aria', { name: c.name })}
+   283→                  >
+   284→                    {c.image && (
+   285→                      <Image
+   286→                        src={c.image}
+   287→                        alt={`Créations de la catégorie ${c.name}`}
+   288→                        fill
+   289→                        sizes="(max-width: 640px) 50vw, 33vw"
+   290→                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+   291→                      />
+   292→                    )}
+   293→                    <div
+   294→                      className="absolute inset-0 bg-gradient-to-t from-noir/85 via-noir/25 to-transparent"
+   295→                      aria-hidden="true"
+   296→                    />
+   297→                    <div className="absolute inset-x-0 bottom-0 p-3 sm:p-4">
+   298→                      <h3 className="font-display text-base font-semibold text-ivory sm:text-lg">
+   299→                        {c.name}
+   300→                      </h3>
+   301→                      <p className="text-xs text-stone-300">
+   302→                        {t('home.cat.count', {
+   303→                          count: c.productCount,
+   304→                          s: c.productCount === 1 ? '' : 's',
+   305→                          p: c.productCount === 1 ? '' : 's',
+   306→                        })}
+   307→                      </p>
+   308→                    </div>
+   309→                  </Link>
+   310→                ))}
+   311→              </div>
+   312→            </section>
+   313→          )}
+   314→
+   315→          {/* 3. MEILLEURES VENTES */}
+   316→          {showOn('bestsellers') && data.bestSellers.length > 0 && (
+   317→            <section className="bg-secondary/60 py-14 sm:py-20">
+   318→              <div className="mx-auto w-full max-w-7xl px-4">
+   319→                <FadeIn className="mb-6 flex flex-wrap items-end justify-between gap-4">
+   320→                  <SectionTitle align="left" overline={t('home.best.overline')} title={t('home.best.title')} />
+   321→                  <Button asChild variant="outline" className="h-11 shrink-0">
+   322→                    <Link to="/catalogue?best=1">{t('common.seeAll')}</Link>
+   323→                  </Button>
+   324→                </FadeIn>
+   325→                <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+   326→                  {data.bestSellers.map((p, i) => (
+   327→                    <ProductCard key={p.id} product={p} priority={i < 2} />
+   328→                  ))}
+   329→                </div>
+   330→              </div>
+   331→            </section>
+   332→          )}
+   333→
+   334→          {/* 4. NOUVEAUTÉS */}
+   335→          {showOn('new') && data.newArrivals.length > 0 && (
+   336→            <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:py-20">
+   337→              <FadeIn className="mb-6 flex flex-wrap items-end justify-between gap-4">
+   338→                <SectionTitle align="left" overline={t('home.new.overline')} title={t('home.new.title')} />
+   339→                <Button asChild variant="outline" className="h-11 shrink-0">
+   340→                  <Link to="/catalogue?new=1">{t('common.seeAll')}</Link>
+   341→                </Button>
+   342→              </FadeIn>
+   343→              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+   344→                {data.newArrivals.map((p, i) => (
+   345→                  <ProductCard key={p.id} product={p} priority={i < 2} />
+   346→                ))}
+   347→              </div>
+   348→            </section>
+   349→          )}
+   350→
+   351→          {/* 5. CRÉATIONS PERSONNALISÉES */}
+   352→          {showOn('custom') && (
+   353→            <section className="bg-noir py-14 text-ivory sm:py-20">
+   354→              <div className="mx-auto w-full max-w-7xl px-4">
+   355→                <FadeIn>
+   356→                  <SectionTitle
+   357→                    light
+   358→                    overline={t('home.custom.overline')}
+   359→                    title={t('home.custom.title')}
+   360→                    subtitle={t('home.custom.subtitle')}
+   361→                  />
+   362→                </FadeIn>
+   363→                <div className="grid gap-4 md:grid-cols-3">
+   364→                  {CUSTOM_ARGUMENTS.map((arg, i) => {
+   365→                    const Icon = arg.icon
+   366→                    return (
+   367→                      <FadeIn key={arg.titleKey} delay={i * 0.05}>
+   368→                        <article className="h-full rounded-xl border border-white/10 bg-white/5 p-6">
+   369→                          <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-gold/15">
+   370→                            <Icon className="h-5 w-5 text-amber-400" aria-hidden="true" />
+   371→                          </span>
+   372→                          <h3 className="font-display text-lg font-semibold text-amber-100">
+   373→                            {t(arg.titleKey)}
+   374→                          </h3>
+   375→                          <p className="mt-2 text-sm leading-relaxed text-stone-300">{t(arg.textKey)}</p>
+   376→                        </article>
+   377→                      </FadeIn>
+   378→                    )
+   379→                  })}
+   380→                </div>
+   381→                <FadeIn className="mt-8 flex flex-col items-center gap-4">
+   382→                  <div className="flex flex-col gap-3 sm:flex-row">
+   383→                    <Button asChild size="lg" className="h-11 px-6">
+   384→                      <Link to="/categorie/bijoux">{t('home.custom.cta1')}</Link>
+   385→                    </Button>
+   386→                    <Button
+   387→                      asChild
+   388→                      size="lg"
+   389→                      variant="outline"
+   390→                      className="h-11 border-gold/50 bg-transparent px-6 text-amber-200 hover:bg-gold hover:text-noir"
+   391→                    >
+   392→                      <Link to="/sur-mesure">{t('footer.shop.custom')}</Link>
+   393→                    </Button>
+   394→                  </div>
+   395→                  <p className="inline-flex items-center gap-2 text-xs text-stone-400">
+   396→                    <Eye className="h-4 w-4 text-amber-400" aria-hidden="true" />
+   397→                    {t('home.custom.preview')}
+   398→                  </p>
+   399→                </FadeIn>
+   400→              </div>
+   401→            </section>
+   402→          )}
+   403→
+   404→          {/* 6. COMMENT ÇA MARCHE ? */}
+   405→          <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:py-20">
+   406→            <FadeIn>
+   407→              <SectionTitle
+   408→                overline={t('home.how.overline')}
+   409→                title={t('home.how.title')}
+   410→                subtitle={t('home.how.subtitle')}
+   411→              />
+   412→            </FadeIn>
+   413→            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+   414→              {STEPS.map((step, i) => {
+   415→                const Icon = step.icon
+   416→                return (
+   417→                  <FadeIn key={step.titleKey} delay={i * 0.05}>
+   418→                    <article className="relative h-full rounded-xl border bg-card p-6">
+   419→                      <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-accent">
+   420→                        <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
+   421→                      </span>
+   422→                      <span className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+   423→                        {t('home.how.step', { n: i + 1 })}
+   424→                      </span>
+   425→                      <h3 className="mt-1 font-display text-lg font-semibold">{t(step.titleKey)}</h3>
+   426→                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+   427→                        {t(step.textKey)}
+   428→                      </p>
+   429→                    </article>
+   430→                  </FadeIn>
+   431→                )
+   432→              })}
+   433→            </div>
+   434→          </section>
+   435→
+   436→          {/* 7. CRÉATIONS RÉALISÉES SUR COMMANDE */}
+   437→          <section className="bg-secondary/60 py-14 sm:py-20">
+   438→            <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 lg:grid-cols-2">
+   439→              <FadeIn className="relative aspect-[4/3] overflow-hidden rounded-xl border lg:order-1">
+   440→                <Image
+   441→                  src="/images/atelier.jpg"
+   442→                  alt="Atelier Alixco Luxe : établi en bois, outils de gravure et créations en cours de fabrication"
+   443→                  fill
+   444→                  sizes="(max-width: 1024px) 100vw, 50vw"
+   445→                  className="object-cover"
+   446→                />
+   447→              </FadeIn>
+   448→              <FadeIn delay={0.1} className="lg:order-2">
+   449→                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+   450→                  {t('home.made.overline')}
+   451→                </p>
+   452→                <h2 className="font-display text-2xl font-bold sm:text-3xl">{t('home.made.title')}</h2>
+   453→                <div className="mt-4 h-0.5 w-16 bg-gold" aria-hidden="true" />
+   454→                <p className="mt-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
+   455→                  {t('home.made.text')}
+   456→                </p>
+   457→                <ul className="mt-5 space-y-2 text-sm">
+   458→                  {MADE_TO_ORDER_POINT_KEYS.map((key) => (
+   459→                    <li key={key} className="flex items-start gap-2">
+   460→                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+   461→                      <span>{t(key)}</span>
+   462→                    </li>
+   463→                  ))}
+   464→                </ul>
+   465→                <Link
+   466→                  to="/catalogue?avail=made_to_order"
+   467→                  className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline"
+   468→                >
+   469→                  {t('home.made.link')}
+   470→                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+   471→                </Link>
+   472→              </FadeIn>
+   473→            </div>
+   474→          </section>
+   475→
+   476→          {/* 8. TÉMOIGNAGES CLIENTS */}
+   477→          {showOn('testimonials') && data.testimonials.length > 0 && (
+   478→            <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:py-20">
+   479→              <FadeIn>
+   480→                <SectionTitle
+   481→                  overline={t('home.testi.overline')}
+   482→                  title={t('home.testi.title')}
+   483→                  subtitle={t('home.testi.subtitle')}
+   484→                />
+   485→              </FadeIn>
+   486→              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+   487→                {data.testimonials.map((tst, i) => (
+   488→                  <FadeIn key={tst.id} delay={(i % 3) * 0.05}>
+   489→                    <article className="flex h-full flex-col gap-3 rounded-xl border bg-card p-6">
+   490→                      <StarRating rating={tst.rating} />
+   491→                      <blockquote className="flex-1 text-sm leading-relaxed text-foreground/90">
+   492→                        &laquo; {tst.text} &raquo;
+   493→                      </blockquote>
+   494→                      <footer>
+   495→                        <p className="text-sm font-semibold">{tst.name}</p>
+   496→                        <p className="text-xs text-muted-foreground">
+   497→                          {tst.city} — {tst.product}
+   498→                        </p>
+   499→                      </footer>
+   500→                    </article>
+   501→                  </FadeIn>
+   502→                ))}
+   503→              </div>
+   504→            </section>
+   505→          )}
+   506→
+   507→          {/* 9. GALERIE DE RÉALISATIONS */}
+   508→          {showOn('gallery') && data.gallery.length > 0 && (
+   509→            <section className="bg-secondary/60 py-14 sm:py-20">
+   510→              <div className="mx-auto w-full max-w-7xl px-4">
+   511→                <FadeIn>
+   512→                  <SectionTitle
+   513→                    overline={t('home.gallery.overline')}
+   514→                    title={t('home.gallery.title')}
+   515→                    subtitle={t('home.gallery.subtitle')}
+   516→                  />
+   517→                </FadeIn>
+   518→                <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+   519→                  {data.gallery.map((g, i) => (
+   520→                    <Link
+   521→                      key={g.slug}
+   522→                      to={`/produit/${g.slug}`}
+   523→                      className={`group relative overflow-hidden rounded-lg border bg-secondary ${
+   524→                        i === 0 ? 'aspect-square md:col-span-2 md:row-span-2' : 'aspect-square'
+   525→                      }`}
+   526→                      aria-label={t('home.gallery.aria', { name: g.name })}
+   527→                    >
+   528→                      <Image
+   529→                        src={g.image}
+   530→                        alt={`Réalisation artisanale : ${g.name}`}
+   531→                        fill
+   532→                        sizes={
+   533→                          i === 0
+   534→                            ? '(max-width: 768px) 50vw, 50vw'
+   535→                            : '(max-width: 768px) 50vw, 25vw'
+   536→                        }
+   537→                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+   538→                      />
+   539→                      <div
+   540→                        className="absolute inset-0 bg-noir/0 transition-colors group-hover:bg-noir/30"
+   541→                        aria-hidden="true"
+   542→                      />
+   543→                      <div className="absolute inset-x-0 bottom-0 translate-y-2 p-3 opacity-0 transition-all group-hover:translate-y-0 group-hover:opacity-100">
+   544→                        <span className="rounded-full bg-noir/80 px-3 py-1 text-xs text-ivory backdrop-blur">
+   545→                          {g.name}
+   546→                        </span>
+   547→                      </div>
+   548→                    </Link>
+   549→                  ))}
+   550→                </div>
+   551→              </div>
+   552→            </section>
+   553→          )}
+   554→
+   555→          {/* 10. SAVOIR-FAIRE ARTISANAL */}
+   556→          {showOn('artisan') && (
+   557→            <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:py-20">
+   558→              <div className="grid items-center gap-8 lg:grid-cols-2">
+   559→                <FadeIn className="relative aspect-[4/3] overflow-hidden rounded-xl border">
+   560→                  <Image
+   561→                    src="/images/savoir-faire.jpg"
+   562→                    alt="Mains d'artisan gravant délicatement un bijou à la main dans l'atelier"
+   563→                    fill
+   564→                    sizes="(max-width: 1024px) 100vw, 50vw"
+   565→                    className="object-cover"
+   566→                  />
+   567→                </FadeIn>
+   568→                <FadeIn delay={0.1}>
+   569→                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+   570→                    {t('home.craft.overline')}
+   571→                  </p>
+   572→                  <h2 className="font-display text-2xl font-bold sm:text-3xl">
+   573→                    {heroVal('artisanTitle') || t('home.craft.title')}
+   574→                  </h2>
+   575→                  <div className="mt-4 h-0.5 w-16 bg-gold" aria-hidden="true" />
+   576→                  <p className="mt-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
+   577→                    {heroVal('artisanText') || t('home.craft.text')}
+   578→                  </p>
+   579→                  <ul className="mt-5 space-y-2 text-sm">
+   580→                    {CRAFT_POINT_KEYS.map((key) => (
+   581→                      <li key={key} className="flex items-start gap-2">
+   582→                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+   583→                        <span>{t(key)}</span>
+   584→                      </li>
+   585→                    ))}
+   586→                  </ul>
+   587→                </FadeIn>
+   588→              </div>
+   589→            </section>
+   590→          )}
+   591→
+   592→          {/* 11. LIVRAISON BÉNIN & AFRIQUE */}
+   593→          {showOn('delivery') && (
+   594→            <section className="bg-secondary/60 py-14 sm:py-20">
+   595→              <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 lg:grid-cols-2">
+   596→                <FadeIn className="relative aspect-[4/3] overflow-hidden rounded-xl border lg:order-1">
+   597→                  <Image
+   598→                    src={deliveryImage}
+   599→                    alt="Colis Alixco Luxe soigneusement emballé, prêt pour la livraison au Bénin et en Afrique"
+   600→                    fill
+   601→                    sizes="(max-width: 1024px) 100vw, 50vw"
+   602→                    className="object-cover"
+   603→                  />
+   604→                </FadeIn>
+   605→                <FadeIn delay={0.1} className="lg:order-2">
+   606→                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+   607→                    {t('home.delivery.overline')}
+   608→                  </p>
+   609→                  <h2 className="font-display text-2xl font-bold sm:text-3xl">
+   610→                    {heroVal('deliveryTitle') || t('home.delivery.title')}
+   611→                  </h2>
+   612→                  <div className="mt-4 h-0.5 w-16 bg-gold" aria-hidden="true" />
+   613→                  {heroVal('deliveryText') && (
+   614→                    <p className="mt-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
+   615→                      {heroVal('deliveryText')}
+   616→                    </p>
+   617→                  )}
+   618→                  <ul className="mt-5 space-y-4">
+   619→                    {DELIVERY_POINTS.map((point) => {
+   620→                      const Icon = point.icon
+   621→                      return (
+   622→                        <li key={point.titleKey} className="flex items-start gap-3">
+   623→                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent">
+   624→                            <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
+   625→                          </span>
+   626→                          <div>
+   627→                            <p className="text-sm font-semibold">{t(point.titleKey)}</p>
+   628→                            <p className="text-sm text-muted-foreground">{t(point.textKey)}</p>
+   629→                          </div>
+   630→                        </li>
+   631→                      )
+   632→                    })}
+   633→                  </ul>
+   634→                  <p className="mt-5 text-xs italic text-muted-foreground">
+   635→                    {t('home.delivery.note')}
+   636→                  </p>
+   637→                </FadeIn>
+   638→              </div>
+   639→            </section>
+   640→          )}
+   641→
+   642→          {/* 12. NEWSLETTER */}
+   643→          {showOn('newsletter') && (
+   644→            <section className="bg-accent py-14 sm:py-20">
+   645→              <div className="mx-auto flex w-full max-w-7xl flex-col items-center px-4 text-center">
+   646→                <FadeIn className="flex flex-col items-center">
+   647→                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-accent-foreground">
+   648→                    Newsletter
+   649→                  </p>
+   650→                  <h2 className="font-display text-2xl font-bold sm:text-3xl">{t('home.news.title')}</h2>
+   651→                  <p className="mt-3 max-w-xl text-sm text-accent-foreground/80 sm:text-base">
+   652→                    {t('home.news.text')}
+   653→                  </p>
+   654→                  <div className="mt-6 w-full max-w-md">
+   655→                    <NewsletterForm light={false} />
+   656→                  </div>
+   657→                </FadeIn>
+   658→              </div>
+   659→            </section>
+   660→          )}
+   661→        </>
+   662→      )}
+   663→    </div>
+   664→  )
+   665→}
+   666→
