@@ -5,14 +5,10 @@ import Image from 'next/image'
 import useEmblaCarousel from 'embla-carousel-react'
 import { motion } from 'framer-motion'
 import {
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
   Flame,
-  Gem,
-  ShieldCheck,
   ShoppingBag,
-  Truck,
   Wand2,
 } from 'lucide-react'
 import { Link } from '@/lib/router'
@@ -42,12 +38,6 @@ export type HeroFallback = {
   cta2Href: string
   cta2Label: string
 }
-
-const TRUST_CHIPS = [
-  { icon: Truck, key: 'home.carousel.shipFast' },
-  { icon: ShieldCheck, key: 'home.carousel.cod' },
-  { icon: Gem, key: 'home.carousel.handmade' },
-]
 
 /** Squelette plein écran pendant le chargement de l'API. */
 function HeroSkeleton() {
@@ -248,17 +238,14 @@ export function HeroCarousel({
                           {t('home.badge.demo')}
                         </Badge>
                       )}
-                      <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">
-                        {p.categoryName}
-                        <span aria-hidden="true" className="text-amber-400/60">·</span>
-                        {t('home.carousel.madeIn')}
-                      </p>
+                      {p.categoryName && (
+                        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">
+                          {p.categoryName}
+                        </p>
+                      )}
                       <Heading className="font-display text-3xl font-bold leading-tight text-ivory sm:text-4xl lg:text-5xl">
                         {p.name}
                       </Heading>
-                      <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-stone-200 sm:text-base">
-                        {p.shortDescription}
-                      </p>
 
                       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
                         <span className="font-display text-2xl font-bold text-ivory sm:text-3xl">
@@ -269,37 +256,31 @@ export function HeroCarousel({
                           )}
                           {formatXOF(p.basePrice)}
                         </span>
-                        {rating > 0 && (
-                          <span className="inline-flex items-center gap-1.5">
-                            <StarRating rating={p.rating ?? 0} />
-                            <span className="text-xs text-stone-300">
-                              {t('home.carousel.reviews', { n: rating })}
-                            </span>
-                          </span>
-                        )}
+                        {rating > 0 && <StarRating rating={p.rating ?? 0} />}
                       </div>
 
+                      {/* Un seul badge, le plus incitatif */}
                       <div className="mt-3 flex flex-wrap items-center gap-2">
-                        {lowStock && (
+                        {lowStock ? (
                           <Badge className="animate-pulse bg-primary text-primary-foreground">
                             {t('home.carousel.stockLeft', { n: p.stock })}
                           </Badge>
-                        )}
-                        {showOrders && (
+                        ) : showOrders ? (
                           <Badge variant="outline" className="gap-1.5 border-amber-300/30 bg-amber-500/10 text-amber-200">
                             <Flame className="h-3.5 w-3.5" aria-hidden="true" />
                             {t('home.carousel.orders', { n: p.salesCount })}
                           </Badge>
+                        ) : (
+                          <Badge variant="outline" className="border-ivory/20 bg-noir/40 text-stone-200 backdrop-blur">
+                            {p.availability === 'in_stock'
+                              ? t('home.carousel.readyShip')
+                              : t('home.carousel.fabDays', { n: p.fabricationDays })}
+                          </Badge>
                         )}
-                        <Badge variant="outline" className="border-ivory/20 bg-noir/40 text-stone-200 backdrop-blur">
-                          {p.availability === 'in_stock'
-                            ? t('home.carousel.readyShip')
-                            : t('home.carousel.fabDays', { n: p.fabricationDays })}
-                        </Badge>
                       </div>
 
                       {/* Appel à l'action principal : lancer la commande */}
-                      <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+                      <div className="mt-7">
                         <Button asChild size="lg" className="h-12 px-7 text-base">
                           <Link to={`/produit/${p.slug}`} ariaLabel={t('home.carousel.orderAria', { name: p.name })}>
                             {p.customizable ? (
@@ -315,26 +296,6 @@ export function HeroCarousel({
                             )}
                           </Link>
                         </Button>
-                        <Link
-                          to="/catalogue"
-                          className="inline-flex items-center gap-1.5 py-2 text-sm font-medium text-stone-300 underline-offset-4 transition-colors hover:text-ivory hover:underline"
-                        >
-                          {t('home.carousel.all')}
-                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                        </Link>
-                      </div>
-
-                      {/* Réassurance */}
-                      <div className="mt-7 flex flex-wrap gap-2">
-                        {TRUST_CHIPS.map(({ icon: Icon, key }) => (
-                          <span
-                            key={key}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-ivory/15 bg-noir/55 px-3 py-1.5 text-xs text-stone-200 backdrop-blur"
-                          >
-                            <Icon className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                            {t(key)}
-                          </span>
-                        ))}
                       </div>
                     </div>
                   </motion.div>
