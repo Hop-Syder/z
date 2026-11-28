@@ -92,10 +92,13 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     }
   }
 
-  // Suppression du fichier physique (échec non bloquant)
+  // Suppression du fichier physique confinée à public/uploads (échec non bloquant)
   try {
-    const filePath = path.join(process.cwd(), 'public', media.url.replace(/^\//, ''))
-    await fs.unlink(filePath)
+    const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads')
+    const filePath = path.resolve(process.cwd(), 'public', media.url.replace(/^\/+/, ''))
+    if (filePath.startsWith(uploadsDir + path.sep)) {
+      await fs.unlink(filePath)
+    }
   } catch {
     // Fichier déjà absent ou déplacé : on supprime quand même la référence.
   }

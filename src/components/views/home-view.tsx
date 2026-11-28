@@ -187,7 +187,6 @@ export function HomeView() {
       <HeroCarousel
         products={heroSlides}
         loading={loading}
-        demo={data?.settings.demoData}
         fallback={heroFallback}
       />
 
@@ -212,8 +211,8 @@ export function HomeView() {
           <Skeleton className="mx-auto mb-3 h-4 w-40" />
           <Skeleton className="mx-auto mb-2 h-8 w-72" />
           <Skeleton className="mx-auto mb-8 h-4 w-96 max-w-full" />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-            {Array.from({ length: 6 }).map((_, i) => (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
               <Skeleton key={i} className="aspect-[4/3] rounded-xl" />
             ))}
           </div>
@@ -241,8 +240,8 @@ export function HomeView() {
                   subtitle={t('home.cat.subtitle')}
                 />
               </FadeIn>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-                {data.categories.map((c) => (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {data.categories.slice(0, 3).map((c) => (
                   <Link
                     key={c.id}
                     to={`/categorie/${c.slug}`}
@@ -254,7 +253,7 @@ export function HomeView() {
                         src={c.image}
                         alt={`Créations de la catégorie ${c.name}`}
                         fill
-                        sizes="(max-width: 640px) 50vw, 33vw"
+                        sizes="(max-width: 640px) 100vw, 33vw"
                         className="object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     )}
@@ -277,6 +276,13 @@ export function HomeView() {
                   </Link>
                 ))}
               </div>
+              {data.categories.length > 3 && (
+                <div className="mt-8 flex justify-center">
+                  <Button asChild variant="outline" className="h-11">
+                    <Link to="/catalogue">{t('common.seeAll')}</Link>
+                  </Button>
+                </div>
+              )}
             </section>
           )}
 

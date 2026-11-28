@@ -30,7 +30,6 @@ export async function GET() {
     media,
     pages,
     auditLogs,
-    sessions,
   ] = await Promise.all([
     db.category.findMany(),
     db.product.findMany(),
@@ -50,7 +49,6 @@ export async function GET() {
     db.media.findMany(),
     db.page.findMany(),
     db.auditLog.findMany(),
-    db.session.findMany({ select: { id: true, role: true, customerId: true, adminUserId: true, expiresAt: true, createdAt: true } }),
   ])
 
   const payload = {
@@ -75,7 +73,7 @@ export async function GET() {
       media,
       pages,
       auditLogs,
-      sessions,
+      sessions: [], // Les jetons de session actifs ne sont jamais exportés
     },
   }
 

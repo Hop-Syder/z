@@ -18,10 +18,10 @@ export async function GET(req: NextRequest) {
   if (paymentStatus) where.paymentStatus = paymentStatus
   if (q) {
     where.OR = [
-      { number: { contains: q } },
-      { customerName: { contains: q } },
-      { customerPhone: { contains: q } },
-      { customerEmail: { contains: q } },
+      { number: { contains: q, mode: 'insensitive' } },
+      { customerName: { contains: q, mode: 'insensitive' } },
+      { customerPhone: { contains: q, mode: 'insensitive' } },
+      { customerEmail: { contains: q, mode: 'insensitive' } },
     ]
   }
 
@@ -31,5 +31,5 @@ export async function GET(req: NextRequest) {
     orderBy: { createdAt: 'desc' },
     take: 200,
   })
-  return NextResponse.json({ orders: orders.map(toOrderDTO) })
+  return NextResponse.json({ orders: orders.map((o) => toOrderDTO(o, { includeInternal: true })) })
 }

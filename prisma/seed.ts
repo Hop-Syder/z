@@ -539,7 +539,7 @@ async function main() {
     cardsEnabled: 'false',
     freeShippingThreshold: '50000',
     freeShippingCountry: 'Bénin',
-    demoData: 'true',
+    demoData: 'false',
   }
   for (const [key, value] of Object.entries(settings)) {
     await db.setting.create({ data: { key, value } })

@@ -322,7 +322,7 @@ export function ProductView({ slug }: { slug: string }) {
     <div className="flex flex-col">
       {/* Chargement */}
       {loading && (
-        <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:py-10">
+        <div className="mx-auto w-full max-w-7xl px-4 pt-12 pb-8 sm:pt-16 sm:pb-12 lg:pt-20">
           <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
             <Skeleton className="aspect-square w-full rounded-xl" />
             <div className="space-y-4">
@@ -370,10 +370,10 @@ export function ProductView({ slug }: { slug: string }) {
 
       {product && (
         <>
-          <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:py-10">
+          <div className="mx-auto w-full max-w-7xl px-4 pt-12 pb-8 sm:pt-16 sm:pb-12 lg:pt-20">
             <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
               {/* A. GALERIE */}
-              <div className="flex flex-col gap-3 lg:sticky lg:top-24 lg:self-start">
+              <div className="flex flex-col gap-3 lg:sticky lg:top-32 lg:self-start">
                 <div className="relative aspect-square overflow-hidden rounded-xl border bg-secondary">
                   {currentImage ? (
                     <Image

@@ -1,13 +1,14 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
-// NOTE: SQLite + Prisma : les listes/objets sont stockés en JSON dans des champs String.
+// NOTE: PostgreSQL + Prisma : les listes/objets sont sérialisés en JSON dans des champs String (TEXT).
 
 model Category {
   id          String    @id @default(cuid())

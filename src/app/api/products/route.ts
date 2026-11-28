@@ -27,9 +27,9 @@ export async function GET(req: NextRequest) {
   }
   if (q) {
     where.OR = [
-      { name: { contains: q } },
-      { shortDescription: { contains: q } },
-      { description: { contains: q } },
+      { name: { contains: q, mode: 'insensitive' } },
+      { shortDescription: { contains: q, mode: 'insensitive' } },
+      { description: { contains: q, mode: 'insensitive' } },
     ]
   }
   if (minPrice > 0 || maxPrice > 0) {
@@ -44,9 +44,9 @@ export async function GET(req: NextRequest) {
 
   const orderBy: Record<string, 'asc' | 'desc'> =
     sort === 'prix_asc' ? { basePrice: 'asc' }
-    : sort === 'prix_desc' ? { basePrice: 'desc' }
-    : sort === 'nouveautes' ? { createdAt: 'desc' }
-    : { salesCount: 'desc' }
+      : sort === 'prix_desc' ? { basePrice: 'desc' }
+        : sort === 'nouveautes' ? { createdAt: 'desc' }
+          : { salesCount: 'desc' }
 
   const [total, products] = await Promise.all([
     db.product.count({ where }),

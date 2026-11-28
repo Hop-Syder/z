@@ -1,8 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
-import Image from 'next/image'
 import { useHashRoute, Link as HashLink } from '@/lib/router'
 import { useHydrated } from '@/lib/use-hydrated'
 import { useCart, useFavorites } from '@/lib/store'
@@ -10,11 +8,7 @@ import { api } from '@/lib/api'
 import { ShoppingBag, User, Search, Gem, Phone } from 'lucide-react'
 import { LangToggle } from '@/components/shop/lang-toggle'
 import { useI18n } from '@/lib/i18n'
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
-  DropdownMenuTrigger, DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu'
-import type { Category, SettingsDTO } from '@/lib/types'
+import type { SettingsDTO } from '@/lib/types'
 
 type HomeSettings = Pick<SettingsDTO, 'facebookUrl' | 'instagramUrl' | 'whatsappNumber' | 'announcement'>
 
@@ -24,12 +18,10 @@ export function SiteHeader() {
   const fav = useFavorites()
   const hydrated = useHydrated()
   const { t } = useI18n()
-  const [categories, setCategories] = useState<Category[]>([])
   const [settings, setSettings] = useState<HomeSettings | null>(null)
   const [search, setSearch] = useState('')
 
   useEffect(() => {
-    api.get<{ categories: Category[] }>('/api/categories').then((d) => setCategories(d.categories)).catch(() => {})
     api.get<{ settings: HomeSettings }>('/api/settings').then((d) => setSettings(d.settings)).catch(() => {})
   }, [])
 
@@ -93,33 +85,14 @@ export function SiteHeader() {
 
         <nav className="ml-auto hidden items-center lg:flex" aria-label="Navigation principale">
           {navLink('/', t('nav.home'))}
-          {/* Catalogue avec menu déroulant */}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              className={`px-3 py-2 text-sm font-medium transition-colors hover:text-primary ${
-                isActive('/catalogue') || isActive('/categorie') ? 'text-primary' : 'text-foreground'
-              }`}
-            >
-              {t('nav.catalogue')}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-72">
-              <DropdownMenuLabel>{t('nav.ourCategories')}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {categories.map((c) => (
-                <DropdownMenuItem key={c.id} asChild>
-                  <Link href={`#/categorie/${c.slug}`} className="flex w-full cursor-pointer items-center gap-2">
-                    {c.image && (
-                      <span className="relative h-8 w-8 overflow-hidden rounded">
-                        <Image src={c.image} alt="" fill sizes="32px" className="object-cover" />
-                      </span>
-                    )}
-                    <span className="flex-1">{c.name}</span>
-                    <span className="text-xs text-muted-foreground">{c.productCount}</span>
-                  </Link>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <HashLink
+            to="/catalogue"
+            className={`px-3 py-2 text-sm font-medium transition-colors hover:text-primary ${
+              isActive('/catalogue') || isActive('/categorie') ? 'text-primary' : 'text-foreground'
+            }`}
+          >
+            {t('nav.catalogue')}
+          </HashLink>
           {navLink('/sur-mesure', t('nav.custom'))}
           {navLink('/suivi', t('nav.track'))}
         </nav>

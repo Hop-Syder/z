@@ -1186,7 +1186,7 @@ function BackupCard() {
     >
       <p className="text-sm leading-relaxed text-muted-foreground">
         Téléchargez une copie intégrale des données : produits, commandes, clients, contenus et réglages. La restauration
-        s&apos;effectue via la base de données (SQLite) par un technicien — gardez chaque sauvegarde en lieu sûr.
+        s&apos;effectue via la base de données (PostgreSQL) par un technicien — gardez chaque sauvegarde en lieu sûr.
       </p>
       <p className="text-sm leading-relaxed text-muted-foreground">
         La journalisation des actions sensibles est active (Journal d&apos;audit) : connexions, modifications de contenus,

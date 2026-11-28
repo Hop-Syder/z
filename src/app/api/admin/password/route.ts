@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getAdmin } from '@/lib/session-server'
+import { requireAdminAccount } from '@/lib/admin-guard'
 import { hashPassword, verifyPassword } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
 export async function POST(req: NextRequest) {
-  const admin = await getAdmin()
-  if (!admin) return NextResponse.json({ error: 'Accès administrateur requis.' }, { status: 401 })
+  const { account, denied } = await requireAdminAccount()
+  if (denied) return denied
 
   const body = await req.json().catch(() => null)
   const current = body?.currentPassword || ''
   const next = body?.newPassword || ''
 
-  const user = await db.adminUser.findFirst()
+  const user = await db.adminUser.findUnique({ where: { id: account.id } })
   if (!user) return NextResponse.json({ error: 'Aucun compte administrateur.' }, { status: 500 })
 
   if (!verifyPassword(current, user.passwordHash)) {

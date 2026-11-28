@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     jobs.push(
       db.product
         .findMany({
-          where: { OR: [{ name: { contains: q } }, { slug: { contains: q } }] },
+          where: { OR: [{ name: { contains: q, mode: 'insensitive' } }, { slug: { contains: q, mode: 'insensitive' } }] },
           select: { id: true, name: true, slug: true, images: true, basePrice: true },
           orderBy: { updatedAt: 'desc' },
           take: 5,
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
     jobs.push(
       db.order
         .findMany({
-          where: { OR: [{ number: { contains: q } }, { customerName: { contains: q } }] },
+          where: { OR: [{ number: { contains: q, mode: 'insensitive' } }, { customerName: { contains: q, mode: 'insensitive' } }] },
           select: { id: true, number: true, customerName: true, total: true, status: true },
           orderBy: { createdAt: 'desc' },
           take: 5,
@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
     jobs.push(
       db.customer
         .findMany({
-          where: { OR: [{ name: { contains: q } }, { email: { contains: q } }] },
+          where: { OR: [{ name: { contains: q, mode: 'insensitive' } }, { email: { contains: q, mode: 'insensitive' } }] },
           select: { id: true, name: true, email: true },
           orderBy: { createdAt: 'desc' },
           take: 5,

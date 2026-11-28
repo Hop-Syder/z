@@ -31,7 +31,7 @@ export async function GET() {
         commune: a.commune, quarter: a.quarter, street: a.street, instructions: a.instructions,
       })),
     },
-    orders: orders.map(toOrderDTO),
+    orders: orders.map((o) => toOrderDTO(o)),
     customRequests: requests.map((r) => ({
       id: r.id, name: r.name, phone: r.phone, email: r.email, type: r.type,
       description: r.description, budget: r.budget, dimensions: r.dimensions,

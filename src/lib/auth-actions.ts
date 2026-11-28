@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getAdmin, getCustomer, ADMIN_COOKIE, CUSTOMER_COOKIE } from '@/lib/session-server'
@@ -15,7 +16,7 @@ function setSessionCookie(response: NextResponse, cookieName: string, token: str
   response.cookies.set(cookieName, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: false,
+    secure: process.env.NODE_ENV === 'production',
     path: '/',
     maxAge: SESSION_DAYS * 24 * 60 * 60,
   })

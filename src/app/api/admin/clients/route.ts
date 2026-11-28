@@ -19,12 +19,12 @@ export async function GET(req: NextRequest) {
 
   const where = q
     ? {
-        OR: [
-          { name: { contains: q } },
-          { email: { contains: q } },
-          { phone: { contains: q } },
-        ],
-      }
+      OR: [
+        { name: { contains: q, mode: 'insensitive' as const } },
+        { email: { contains: q, mode: 'insensitive' as const } },
+        { phone: { contains: q, mode: 'insensitive' as const } },
+      ],
+    }
     : {}
 
   const [total, customers] = await Promise.all([

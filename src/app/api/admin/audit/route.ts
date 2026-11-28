@@ -13,8 +13,8 @@ export async function GET(req: NextRequest) {
   const actor = (searchParams.get('actor') || '').trim()
   const action = (searchParams.get('action') || '').trim()
 
-  const where: { actor?: { contains: string }; action?: string } = {}
-  if (actor) where.actor = { contains: actor }
+  const where: { actor?: { contains: string; mode: 'insensitive' }; action?: string } = {}
+  if (actor) where.actor = { contains: actor, mode: 'insensitive' }
   if (action) where.action = action
 
   const [entries, actions] = await Promise.all([

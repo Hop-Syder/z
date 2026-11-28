@@ -89,10 +89,6 @@ const DICT: Record<string, Entry> = {
     'Tous droits réservés. Fait main à Cotonou, Bénin.',
     'All rights reserved. Handmade in Cotonou, Benin.',
   ],
-  'footer.demo': [
-    "Données de démonstration : les produits et visuels affichés sont à remplacer depuis l'espace administrateur.",
-    'Demo data: products and visuals shown are meant to be replaced from the admin area.',
-  ],
   'footer.nav.shop': ['Pied de page — boutique', 'Footer — shop'],
   'footer.nav.info': ['Pied de page — informations', 'Footer — information'],
 
@@ -121,7 +117,6 @@ const DICT: Record<string, Entry> = {
   'card.fav.remove': ['Retirer des favoris', 'Remove from favorites'],
 
   /* -------------------------------- Home -------------------------------- */
-  'home.badge.demo': ['Données de démonstration', 'Demo data'],
   'home.hero.alt': [
     "Bijoux gravés et créations artisanales Alixco Luxe disposés sur un établi d'atelier",
     'Engraved jewelry and artisan creations by Alixco Luxe laid out on a workbench',
@@ -142,6 +137,7 @@ const DICT: Record<string, Entry> = {
   'home.carousel.prev': ['Produit précédent', 'Previous product'],
   'home.carousel.next': ['Produit suivant', 'Next product'],
   'home.carousel.dotAria': ['Afficher le produit {name}', 'Show product {name}'],
+  'home.carousel.paginationAria': ['Choisir une création', 'Choose a creation'],
   'home.carousel.imgAlt': ['{name} — création artisanale Alixco Luxe', '{name} — artisan creation by Alixco Luxe'],
   'home.carousel.from': ['À partir de', 'From'],
   'home.carousel.order': ['Commander', 'Order now'],

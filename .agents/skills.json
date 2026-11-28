@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "path": "/home/dexty/.gemini/antigravity-ide/skills/skills-system/domains/frontend/react-nextjs",
+      "include_only": ["nextjs-app-router-patterns"]
+    },
+    {
+      "path": "/home/dexty/.gemini/antigravity-ide/skills/skills-system/domains/frontend/css-tailwind-design-systems",
+      "include_only": ["tailwind-design-system"]
+    },
+    {
+      "path": "/home/dexty/.gemini/antigravity-ide/skills/skills-system/domains/frontend/ui-ux-accessibility",
+      "include_only": ["senior-frontend"]
+    },
+    {
+      "path": "/home/dexty/.gemini/antigravity-ide/skills/skills-system/domains/backend/databases-orm-sql-nosql",
+      "include_only": ["prisma-expert", "postgresql"]
+    },
+    {
+      "path": "/home/dexty/.gemini/antigravity-ide/skills/skills-system/domains/backend/auth-security-payments",
+      "include_only": ["auth-implementation-patterns"]
+    },
+    {
+      "path": "/home/dexty/.gemini/antigravity-ide/skills",
+      "include_only": ["ui-ux-pro-max", "vercel-deployment"]
+    }
+  ]
+}

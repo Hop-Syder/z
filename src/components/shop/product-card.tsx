@@ -10,6 +10,12 @@ import { useFavorites } from '@/lib/store'
 import { useI18n } from '@/lib/i18n'
 import { Heart } from 'lucide-react'
 
+const AVAILABILITY_DOT: Record<string, string> = {
+  in_stock: 'bg-emerald-600',
+  made_to_order: 'bg-amber-600',
+  custom_only: 'bg-stone-500',
+}
+
 export function ProductCard({ product, priority }: { product: Product; priority?: boolean }) {
   const fav = useFavorites()
   const { t } = useI18n()
@@ -56,14 +62,28 @@ export function ProductCard({ product, priority }: { product: Product; priority?
           </div>
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-1.5 p-4">
+      <div className="flex flex-1 flex-col gap-2 p-3.5 sm:p-4">
         {product.categoryName && (
-          <span className="text-xs uppercase tracking-wide text-muted-foreground">{product.categoryName}</span>
+          <span className="truncate text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+            {product.categoryName}
+          </span>
         )}
-        <h3 className="font-display text-base font-semibold leading-snug line-clamp-2">{product.name}</h3>
-        <div className="mt-auto flex items-center justify-between pt-2">
-          <span className="text-lg font-bold text-primary">{formatXOF(product.basePrice)}</span>
-          {avail && <span className="text-xs text-muted-foreground">{avail.label}</span>}
+        <h3 className="min-h-[2.6rem] font-display text-[15px] font-semibold leading-snug text-foreground line-clamp-2 sm:text-base">
+          {product.name}
+        </h3>
+        <div className="mt-auto flex flex-col gap-1.5 border-t border-border/60 pt-3">
+          <span className="whitespace-nowrap font-display text-lg font-bold tracking-tight text-primary tabular-nums">
+            {formatXOF(product.basePrice)}
+          </span>
+          {avail && (
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${AVAILABILITY_DOT[product.availability] || 'bg-stone-400'}`}
+                aria-hidden="true"
+              />
+              <span className="truncate">{avail.label}</span>
+            </span>
+          )}
         </div>
       </div>
     </Link>

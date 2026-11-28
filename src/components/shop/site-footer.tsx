@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Link as HashLink } from '@/lib/router'
 import { api } from '@/lib/api'
-import { Gem, Facebook, Instagram, MapPin, Mail, Phone, Info } from 'lucide-react'
+import { Gem, Facebook, Instagram, MapPin, Mail, Phone } from 'lucide-react'
 import { useI18n } from '@/lib/i18n'
 import type { SettingsDTO } from '@/lib/types'
 
@@ -99,14 +99,8 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-stone-800">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-4 text-xs text-stone-500 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 text-xs text-stone-500">
           <p>© {year} Alixco Luxe — {t('footer.rights')}</p>
-          <p className="flex items-center gap-2">
-            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span>
-              {t('footer.demo')}
-            </span>
-          </p>
         </div>
       </div>
     </footer>

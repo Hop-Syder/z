@@ -1,6 +1,6 @@
 # 2-b1 — Frontend : panier, tunnel de commande, confirmation
 
-Agent : frontend-dev (Z.ai Code)
+Agent : frontend-dev
 Statut : terminé
 Périmètre : STRICTEMENT 3 fichiers de vues (aucun autre fichier du projet modifié).
 

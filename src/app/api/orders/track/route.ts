@@ -19,7 +19,7 @@ function toOrderDTO(order: {
     optionAnswers: string; quantity: number; lineTotal: number
   }[]
   events: { id: string; status: string; message: string; actor: string; createdAt: Date }[]
-}): OrderDTO {
+}, options?: { includeInternal?: boolean }): OrderDTO {
   return {
     id: order.id,
     number: order.number,
@@ -47,7 +47,7 @@ function toOrderDTO(order: {
     paymentStatus: order.paymentStatus,
     status: order.status as OrderDTO['status'],
     trackingNumber: order.trackingNumber,
-    internalNotes: order.internalNotes,
+    internalNotes: options?.includeInternal === true ? order.internalNotes : undefined,
     createdAt: order.createdAt.toISOString(),
     items: order.items.map<OrderItemDTO>((i) => {
       // Snapshot de configuration stocké avec la commande : { options, variants }
